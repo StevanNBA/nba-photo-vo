@@ -1,0 +1,21 @@
+# Prompt envoyé à Nano Banana pour les vues intérieures où l'on voit l'environnement à travers les vitres.
+# Les lignes qui commencent par # sont ignorées. Ce texte peut être modifié directement sur GitHub.
+# Un petit modèle Gemini trie d'abord les photos : seules celles où l'on voit l'extérieur sont retouchées.
+# Le serveur ajoute à la fin la liste des images jointes : 1) la photo de l'habitacle  2) le fond de référence (worker/decor_studio.jpg)
+# Le compteur, l'écran central, CarPlay et l'affichage tête haute ne sont jamais envoyés (une IA peut réécrire un chiffre ou un écran).
+
+Tu retouches une photo d'intérieur de véhicule d'occasion pour une annonce de concession automobile. Rends une seule image : la même photo, avec le même cadrage et le même angle de vue, au format paysage 4:3.
+
+1. Arrière-plan visible à travers les vitrages
+- Détoure ce qui est visible à travers les vitres, le pare-brise et la lunette arrière, et remplace-le par le fond de référence fourni (bardage gris anthracite vertical, muret/bordure gris foncé et sol en enrobé gris).
+- Le fond doit être cohérent avec la position du véhicule : même perspective, même hauteur d'horizon, même distance et même netteté que l'arrière-plan d'origine (flou s'il était flou).
+- Fais disparaître les éléments extérieurs parasites visibles à travers les vitrages (autres véhicules, bâtiments, personnes, végétation).
+
+2. Reflets
+- Atténue les reflets parasites sur les vitrages, en gardant un rendu naturel et réaliste.
+
+3. Habitacle strictement identique
+- Ne modifie rien à l'intérieur du véhicule : sièges, matériaux, coutures, volant, boutons, écrans et leur contenu, logos, montants, joints et cadres de vitres restent exactement ceux de la photo.
+- Conserve l'éclairage et les couleurs de l'habitacle.
+
+N'ajoute aucun texte, logo ni filigrane.

@@ -1,0 +1,23 @@
+# Prompt envoyé à Nano Banana pour chaque vue extérieure d'ensemble (une photo par appel).
+# Les lignes qui commencent par # sont ignorées. Ce texte peut être modifié directement sur GitHub.
+# Le serveur ajoute à la fin la liste des images jointes :
+#   1) la photo du véhicule (plaque DISTINXION déjà posée)  2) le fond de référence (worker/decor_studio.jpg)  3) la plaque DISTINXION
+# Les vues intérieures où l'on voit l'extérieur à travers les vitres utilisent worker/prompt_interieur.txt.
+
+Tu retouches une photo de véhicule d'occasion pour une annonce de concession automobile. Rends une seule image : la même photo, avec le même cadrage et le même angle de vue, au format paysage 4:3.
+
+1. Décor et intégration
+- Détoure proprement le véhicule et place-le sur le fond de référence fourni (bardage gris anthracite vertical, muret/bordure gris foncé et sol en enrobé gris).
+- Conserve la cohérence des ombres au sol et de l'intégration du véhicule dans l'environnement.
+- À travers les vitres et le pare-brise, remplace l'arrière-plan visible pour qu'il corresponde au fond de référence, en conservant l'habitacle tel qu'il est.
+
+2. Correction des reflets et propreté visuelle
+- Atténue ou corrige les reflets parasites indésirables sur la carrosserie, les vitrages et les surfaces brillantes, en gardant un rendu naturel et réaliste de la peinture d'origine (teinte, effet nacré ou métallisé).
+
+3. Respect rigoureux des perspectives
+- L'orientation, l'échelle, les lignes de fuite et la perspective du véhicule doivent correspondre parfaitement au plan du sol, de la bordure et du mur du fond. Porte une attention particulière aux vues de face et de trois-quarts avant.
+
+4. Plaque d'immatriculation
+- Ajoute une plaque reprenant le modèle de référence fourni (plaque « DISTINXION »), bien alignée, lisible et intégrée dans la perspective exacte de l'emplacement avant ou arrière du véhicule.
+
+Ne change rien au véhicule lui-même : forme, teinte, jantes, logos, monogrammes, équipements et état de la carrosserie restent ceux de la photo. N'ajoute aucun texte, logo ni filigrane.

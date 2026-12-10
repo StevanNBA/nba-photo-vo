@@ -4,7 +4,8 @@ NBA Photo VO : traitement automatique des photos
 ================================================
 Pour chaque photo envoyée par un préparateur :
   1. masque la plaque d'immatriculation (détection automatique, ou zone tracée par un vendeur) ;
-  2. pour les vues extérieures : détoure la voiture et la pose sur un fond studio (ombre + reflet) ;
+  2. si la clé Gemini est fournie : Nano Banana pose les vues extérieures sur le décor NBA et retouche
+     l'extérieur vu à travers les vitres sur les vues intérieures (sans clé : photos laissées au naturel) ;
   3. dépose les versions finales dans Supabase et met la fiche à jour ;
   4. prévient les vendeurs par e-mail quand un véhicule est complet et traité (si SMTP configuré).
 
@@ -30,7 +31,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 # --------------------------------------------------------------------------- réglages
 def _load_dotenv():
@@ -57,24 +58,28 @@ SUPABASE_URL = env("SUPABASE_URL")
 SUPABASE_KEY = env("SUPABASE_SERVICE_KEY")          # clé service_role : à garder secrète
 BUCKET = env("BUCKET", "photos-vo")
 
-ENGINE = env("DETOURAGE", "rembg").lower()           # rembg (gratuit) | photoroom (payant, ~0,02 $/photo)
-REMBG_MODEL = env("REMBG_MODEL", "isnet-general-use")
-PHOTOROOM_API_KEY = env("PHOTOROOM_API_KEY")
+# Retouche Nano Banana (fond studio + vitres) : elle s'active toute seule dès que le secret GEMINI_API_KEY existe.
+# Sans clé : plaque DISTINXION seulement, les photos partent au naturel. STUDIO=off la coupe même avec une clé.
+GEMINI_API_KEY = env("GEMINI_API_KEY")
+STUDIO_MODE = "off" if env("STUDIO").lower() == "off" or not GEMINI_API_KEY else "gemini"
+GEMINI_IMAGE_MODEL = env("GEMINI_IMAGE_MODEL", "gemini-nano-banana-3")       # modèle d'image (Nano Banana)
+GEMINI_CLASSIFY_MODEL = env("GEMINI_CLASSIFY_MODEL", "gemini-flash-lite-latest")  # tri des séries importées
+GEMINI_IMAGE_SIZE = env("GEMINI_IMAGE_SIZE", "2K")
+STUDIO_PROMPT = env("STUDIO_PROMPT", str(Path(__file__).with_name("prompt_studio.txt")))
+PLATE_AFTER_STUDIO = env("PLAQUE_APRES_STUDIO", "oui").lower() not in ("non", "0", "false", "off")   # reposer notre cache sur l'image générée
+STUDIO_PROMPT_INT = env("STUDIO_PROMPT_INT", str(Path(__file__).with_name("prompt_interieur.txt")))
+# Jamais envoyées à une IA générative : elle pourrait réécrire un chiffre (kilométrage) ou le contenu d'un écran.
+NO_GEN_CODES = {"int_compteur", "int_hud", "int_ecran", "int_carplay"}
+STUDIO_DECOR = env("STUDIO_DECOR")                   # image du décor ; vide = worker/decor_studio.(jpg|jpeg|png|webp)
 
 PLATE_STYLE = env("PLATE_STYLE", "cache").lower()    # cache | flou
 PLATE_TEXT = env("PLATE_TEXT", "DISTINXION")         # utilisé seulement s'il n'y a aucune image de cache
 PLATE_IMAGE = env("PLATE_IMAGE", str(Path(__file__).with_name("cache_distinxion.png")))   # cache-plaque posé sur les photos
 PLATE_MIN_CONF = float(env("PLATE_MIN_CONF", "0.45"))
 
-OUT_W, OUT_H = int(env("OUT_W", "1920")), int(env("OUT_H", "1440"))
+OUT_W, OUT_H = int(env("OUT_W", "2048")), int(env("OUT_H", "1536"))
 JPEG_Q = int(env("JPEG_Q", "90"))
 THUMB_W = 480
-STUDIO_BG = env("STUDIO_BG")                         # photo de fond (showroom NBA) facultative
-HORIZON = float(env("STUDIO_HORIZON", "0.60"))       # hauteur de la jonction mur/sol (0-1)
-CAR_BOTTOM = float(env("STUDIO_CAR_BOTTOM", "0.86")) # où posent les roues (0-1)
-CAR_WIDTH = float(env("STUDIO_CAR_WIDTH", "0.84"))   # largeur max occupée par la voiture
-CAR_MAX_H = float(env("STUDIO_CAR_MAX_H", "0.64"))   # hauteur max occupée
-REFLECTION = env("STUDIO_REFLET", "1") == "1"
 
 BATCH = int(env("BATCH", "60"))
 LOOP_DELAY = int(env("LOOP_DELAY", "30"))
@@ -153,7 +158,9 @@ def plate_quad(img: Image.Image, box) -> np.ndarray:
     if gray.size == 0:
         return rect
     gray = cv2.bilateralFilter(gray, 7, 40, 7)
-    masks = [cv2.dilate(cv2.Canny(gray, 40, 120), np.ones((3, 3), np.uint8))]
+    masks = [cv2.dilate(cv2.Canny(gray, 40, 120), np.ones((3, 3), np.uint8)),
+             cv2.dilate(cv2.Canny(gray, 15, 60), np.ones((3, 3), np.uint8)),                       # plaques peu contrastées
+             cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 31, -5)]
     _, otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)   # fond de plaque clair ou foncé
     masks += [otsu, 255 - otsu]
     ref = (x1 - X1, y1 - Y1, x2 - X1, y2 - Y1)
@@ -178,7 +185,9 @@ def plate_quad(img: Image.Image, box) -> np.ndarray:
             if iou >= 0.6 and (best is None or iou > best[0]):
                 best = (iou, q)
     if best is None:
+        plate_quad.found = False
         return rect
+    plate_quad.found = True
     q = best[1] + np.array([X1, Y1], np.float32)
     c = q.mean(0)
     return (c + (q - c) * 1.05).astype(np.float32)                      # léger débord pour couvrir le cadre d'origine
@@ -190,8 +199,12 @@ def plate_cache() -> Image.Image:
     """Image du cache-plaque (PNG fourni ou cache blanc avec texte), en haute définition."""
     global _cache_img
     if _cache_img is None:
+        b64 = Path(PLATE_IMAGE).with_suffix(".b64") if PLATE_IMAGE else None
         if PLATE_IMAGE and Path(PLATE_IMAGE).exists():
             _cache_img = Image.open(PLATE_IMAGE).convert("RGBA")
+        elif b64 is not None and b64.exists():                          # version texte du PNG (dépôt GitHub sans binaire)
+            import base64
+            _cache_img = Image.open(io.BytesIO(base64.b64decode(b64.read_text()))).convert("RGBA")
         else:
             w, h = 1040, 220                                             # proportions d'une plaque française
             im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -231,7 +244,17 @@ def mask_plates(img: Image.Image, boxes) -> Image.Image:
         # luminosité de la plaque d'origine : le cache prend le même éclairage
         lum = cv2.cvtColor(region.astype(np.uint8), cv2.COLOR_RGB2GRAY)[poly > 0]
         light = float(np.clip(np.percentile(lum, 90) / 235.0, 0.55, 1.03)) if lum.size else 1.0
-        cache = np.asarray(plate_cache()).astype(np.float32)
+        cache_img = plate_cache()
+        if not getattr(plate_quad, "found", True):
+            qw = float(np.linalg.norm(q[1] - q[0])); qh = float(np.linalg.norm(q[3] - q[0]))
+            cw0, ch0 = cache_img.size
+            if qw > 0 and qh > 0 and abs((qw / qh) - (cw0 / ch0)) > 0.15:
+                target = qw / qh                                           # proportions de la zone détectée
+                W2, H2 = (cw0, int(round(cw0 / target))) if target < cw0 / ch0 else (int(round(ch0 * target)), ch0)
+                pad = Image.new("RGBA", (W2, H2), (250, 250, 252, 255))
+                pad.paste(cache_img, ((W2 - cw0) // 2, (H2 - ch0) // 2), cache_img)
+                cache_img = pad
+        cache = np.asarray(cache_img).astype(np.float32)
         ch, cw = cache.shape[:2]
         M = cv2.getPerspectiveTransform(np.array([[0, 0], [cw - 1, 0], [cw - 1, ch - 1], [0, ch - 1]], np.float32), local)
         warped = cv2.warpPerspective(cache, M, (X2 - X1, Y2 - Y1), flags=cv2.INTER_AREA if cw > (X2 - X1) else cv2.INTER_LINEAR,
@@ -241,156 +264,148 @@ def mask_plates(img: Image.Image, boxes) -> Image.Image:
         out[Y1:Y2, X1:X2] = rgb * a + region * (1 - a)
     return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGB")
 
-# --------------------------------------------------------------------------- détourage
-_rembg_session = None
+# --------------------------------------------------------------------------- fond studio par Nano Banana
+_gemini = None
 
-def cutout(img: Image.Image) -> Image.Image:
-    """Renvoie la voiture seule (RGBA)."""
-    if ENGINE == "photoroom":
-        if not PHOTOROOM_API_KEY:
-            raise RuntimeError("PHOTOROOM_API_KEY manquante")
-        import requests
-        buf = io.BytesIO(); img.save(buf, "JPEG", quality=95)
-        r = requests.post("https://sdk.photoroom.com/v1/segment", headers={"x-api-key": PHOTOROOM_API_KEY},
-                          files={"image_file": ("photo.jpg", buf.getvalue(), "image/jpeg")}, data={"format": "png"}, timeout=90)
-        if r.status_code != 200:
-            raise RuntimeError(f"Photoroom {r.status_code} : {r.text[:200]}")
-        rgba = Image.open(io.BytesIO(r.content)).convert("RGBA")
-        if rgba.size != img.size:
-            rgba = rgba.resize(img.size, Image.LANCZOS)
+def gemini():
+    global _gemini
+    if _gemini is None:
+        if not GEMINI_API_KEY:
+            raise RuntimeError("GEMINI_API_KEY manquante")
+        from google import genai
+        _gemini = genai.Client(api_key=GEMINI_API_KEY)
+    return _gemini
+
+
+def _decor_path() -> Path | None:
+    if STUDIO_DECOR:
+        return Path(STUDIO_DECOR) if Path(STUDIO_DECOR).exists() else None
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        f = Path(__file__).with_name(f"decor_studio.{ext}")
+        if f.exists():
+            return f
+    return None
+
+
+def _read_prompt(path: str, default: str) -> str:
+    f = Path(path)
+    if f.exists():
+        txt = "\n".join(l for l in f.read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith("#")).strip()
+        if txt:
+            return txt
+    return default
+
+
+def _studio_prompt() -> str:
+    return _read_prompt(STUDIO_PROMPT,
+        "Place la voiture de la première image dans le décor de la seconde image, posée au sol, à la même échelle et avec la même perspective. "
+        "Conserve la voiture strictement identique : forme, jantes, logos, couleur et plaque. Adapte l'éclairage, l'ombre au sol et les reflets "
+        "sur la carrosserie au décor, pour un rendu photo réaliste de showroom. Format paysage 4:3.")
+
+
+def _interior_prompt() -> str:
+    return _read_prompt(STUDIO_PROMPT_INT,
+        "Remplace uniquement ce qui est visible à travers les vitres, le pare-brise et la lunette arrière par le fond de référence, "
+        "avec une perspective et une netteté cohérentes. Ne modifie rien dans l'habitacle. Même cadrage, format paysage 4:3.")
+
+
+def _image_from_response(resp) -> Image.Image:
+    for cand in (resp.candidates or []):
+        content = getattr(cand, "content", None)
+        for part in (getattr(content, "parts", None) or []):
+            blob = getattr(part, "inline_data", None)
+            if blob is not None and blob.data:
+                return Image.open(io.BytesIO(blob.data)).convert("RGB")
+    reason = ", ".join(str(getattr(c, "finish_reason", "")) for c in (resp.candidates or [])) or "aucune réponse"
+    raise RuntimeError(f"Nano Banana n'a pas renvoyé d'image ({reason})")
+
+
+def make_studio_gemini(img: Image.Image, kind: str = "exterieur") -> Image.Image:
+    """Extérieur : photo (plaque déjà remplacée) + décor + plaque de référence + prompt → photo studio, puis on repose le cache DISTINXION.
+    Vitres : photo d'habitacle + décor + prompt intérieur → seul l'extérieur vu à travers les vitrages est remplacé."""
+    from google.genai import types
+    decor = _decor_path()
+    ext = kind == "exterieur"
+    sujet = "du véhicule" if ext else "de l'habitacle"
+    legend = ["Images jointes :", f"- image 1 : la photo {sujet} à retoucher"]
+    n = 2
+    if decor is not None:
+        legend.append(f"- image {n} : le fond de référence"); n += 1
     else:
-        global _rembg_session
-        from rembg import new_session, remove
-        if _rembg_session is None:
-            _rembg_session = new_session(REMBG_MODEL)
-        rgba = remove(img, session=_rembg_session, post_process_mask=True).convert("RGBA")
-    return clean_alpha(rgba)
+        legend.append("- pas d'image de fond : reproduis le fond décrit ci-dessus")
+    if ext:
+        legend.append(f"- image {n} : la plaque de référence « DISTINXION »")
+    prompt = _studio_prompt() if ext else _interior_prompt()
+    parts = [prompt + "\n\n" + "\n".join(legend), types.Part.from_bytes(data=jpeg(img, 92), mime_type="image/jpeg")]
+    if decor is not None:
+        mime = "image/png" if decor.suffix.lower() == ".png" else ("image/webp" if decor.suffix.lower() == ".webp" else "image/jpeg")
+        parts.append(types.Part.from_bytes(data=decor.read_bytes(), mime_type=mime))
+    if ext:
+        pbuf = io.BytesIO(); plate_cache().save(pbuf, "PNG")
+        parts.append(types.Part.from_bytes(data=pbuf.getvalue(), mime_type="image/png"))
+    last = None
+    for cfg in (types.ImageConfig(aspect_ratio="4:3", image_size=GEMINI_IMAGE_SIZE), types.ImageConfig(aspect_ratio="4:3")):
+        try:
+            resp = gemini().models.generate_content(model=GEMINI_IMAGE_MODEL, contents=parts,
+                                                    config=types.GenerateContentConfig(response_modalities=["TEXT", "IMAGE"], image_config=cfg))
+            out = _image_from_response(resp)
+            break
+        except Exception as e:                                             # noqa: BLE001 (2e essai sans taille imposée)
+            last = e
+    else:
+        raise RuntimeError(f"Nano Banana : {last}")
+    out = ImageOps.fit(out, (OUT_W, OUT_H), Image.LANCZOS)
+    if not ext or not PLATE_AFTER_STUDIO:
+        return out
+    boxes = detect_plates(out, strict=True)                                # sécurité : le texte généré peut être déformé
+    return mask_plates(out, boxes) if boxes else out
 
 
-def clean_alpha(rgba: Image.Image) -> Image.Image:
-    """Garde la voiture (plus grande zone) et supprime les petits morceaux de décor."""
-    a = np.array(rgba.getchannel("A"))
-    binary = (a > 110).astype(np.uint8)
-    n, labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
-    if n > 2:
-        areas = stats[1:, cv2.CC_STAT_AREA]
-        keep_ids = 1 + np.where(areas >= areas.max() * 0.04)[0]
-        keep = np.isin(labels, keep_ids).astype(np.uint8)
-        near = cv2.dilate(keep, np.ones((7, 7), np.uint8)) > 0             # bords adoucis autour de la voiture
-        a = np.where(near, a, 0)
-        a[(binary > 0) & (keep == 0)] = 0
-    a[a < 12] = 0
-    out = rgba.copy()
-    out.putalpha(Image.fromarray(a.astype(np.uint8)))
-    return out
+CLASSIFY_SERIE = ("Réponds par un seul mot. EXTERIEUR : la photo montre la voiture ENTIÈRE vue de l'extérieur (3/4, face, profil ou arrière). "
+                  "VITRES : vue de l'habitacle où l'on voit nettement l'environnement extérieur (bâtiments, autres voitures, parking, arbres, "
+                  "personnes) à travers les vitres, le pare-brise ou la lunette arrière. AUTRE : tout le reste (détail, jante, phare, moteur, "
+                  "clés, gros plan sur le compteur, le kilométrage, un écran ou l'affichage tête haute, habitacle sans vue sur l'extérieur, "
+                  "ou seulement le ciel).")
+CLASSIFY_VITRES = ("Réponds uniquement par OUI ou NON. Sur cette photo d'intérieur de voiture, voit-on nettement l'environnement extérieur "
+                   "(bâtiments, autres voitures, parking, arbres, personnes) à travers les vitres, le pare-brise ou la lunette arrière ? "
+                   "Réponds NON si l'on ne voit que le ciel ou presque rien de l'extérieur, ou si c'est un gros plan sur le compteur ou un écran.")
 
-# --------------------------------------------------------------------------- fond studio
-def studio_background(W: int, H: int) -> Image.Image:
-    if STUDIO_BG and Path(STUDIO_BG).exists():
-        return ImageOps.fit(Image.open(STUDIO_BG).convert("RGB"), (W, H), Image.LANCZOS)
-    y = np.arange(H, dtype=np.float32)[:, None]
-    hz = H * HORIZON
-    wall_top, wall_bot = np.array([205, 210, 217], np.float32), np.array([242, 243, 246], np.float32)
-    floor_top, floor_bot = np.array([228, 230, 234], np.float32), np.array([188, 193, 200], np.float32)
-    t_w = np.clip(y / hz, 0, 1)[..., None]
-    t_f = np.clip((y - hz) / (H - hz), 0, 1)[..., None]
-    wall = wall_top + (wall_bot - wall_top) * t_w ** 0.8
-    floor = floor_top + (floor_bot - floor_top) * t_f ** 0.9
-    blend = np.clip((y - (hz - H * 0.02)) / (H * 0.04), 0, 1)
-    blend = (blend * blend * (3 - 2 * blend))[..., None]                  # transition douce mur / sol
-    col = wall * (1 - blend) + floor * blend
-    img = np.repeat(col, W, axis=1)
-    xx = (np.arange(W, dtype=np.float32)[None, :] - W / 2) / (W / 2)
-    yy = (y - hz) / H
-    light = np.exp(-(xx ** 2) * 1.6 - (yy ** 2) * 9)[..., None] * 14       # halo lumineux au centre
-    vign = (1 - 0.10 * (xx ** 2))[..., None]
-    img = np.clip((img + light) * vign, 0, 255).astype(np.uint8)
-    return Image.fromarray(img, "RGB")
+def classify(img: Image.Image, question: str) -> str:
+    """Petit modèle Gemini (quelques millièmes de centime) : renvoie le premier mot de la réponse, en majuscules ; '' si échec."""
+    try:
+        from google.genai import types
+        t = img.copy(); t.thumbnail((768, 768))
+        resp = gemini().models.generate_content(model=GEMINI_CLASSIFY_MODEL,
+                                                contents=[question, types.Part.from_bytes(data=jpeg(t, 80), mime_type="image/jpeg")],
+                                                config=types.GenerateContentConfig(temperature=0, max_output_tokens=8))
+        words = (resp.text or "").strip().upper().replace("É", "E").split()
+        return words[0].strip(".,:;!") if words else ""
+    except Exception as e:                                                 # noqa: BLE001
+        log.warning("tri impossible (%s) : pas de retouche Nano Banana pour cette photo", e)
+        return ""
 
 
-def ground_line(alpha: np.ndarray):
-    """Ligne du sol sous la voiture (suit la perspective : passe par les deux roues les plus basses)."""
-    nh, nw = alpha.shape
-    op = alpha > 0.5
-    valid = op.any(axis=0)
-    bottom = np.where(valid, nh - 1 - np.argmax(op[::-1], axis=0), 0).astype(np.float32)
-    xs = np.where(valid)[0]
-    if len(xs) < 2:
-        return bottom, valid, np.full(nw, nh - 1, np.float32)
-    step = max(1, len(xs) // 500)
-    pts = [(int(x), float(bottom[x])) for x in xs[::step]]
-    if pts[-1][0] != int(xs[-1]):
-        pts.append((int(xs[-1]), float(bottom[xs[-1]])))
-    hull = []                                                              # enveloppe convexe côté sol
-    for p in pts:
-        while len(hull) >= 2:
-            (x1, y1), (x2, y2) = hull[-2], hull[-1]
-            if (x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1) >= 0:
-                hull.pop()
-            else:
-                break
-        hull.append(p)
-    hx = np.array([q[0] for q in hull], np.float32)
-    hy = np.array([q[1] for q in hull], np.float32)
-    g = np.interp(np.arange(nw, dtype=np.float32), hx, hy)
-    g = np.where(valid, np.maximum(g, bottom), g).astype(np.float32)
-    return bottom, valid, g
+def is_exterior_overview(img: Image.Image) -> bool:
+    return classify(img, CLASSIFY_SERIE).startswith("EXT")
 
 
-def make_studio(img: Image.Image) -> Image.Image:
-    W, H = OUT_W, OUT_H
-    car = cutout(img)
-    bbox = car.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
-    if not bbox:
-        raise RuntimeError("voiture non trouvée sur la photo")
-    car = car.crop(bbox)
-    cw, ch = car.size
-    scale = min(CAR_WIDTH * W / cw, CAR_MAX_H * H / ch, 2.0)
-    nw, nh = max(1, int(cw * scale)), max(1, int(ch * scale))
-    car = car.resize((nw, nh), Image.LANCZOS)
-    x, y = (W - nw) // 2, int(H * CAR_BOTTOM) - nh
+def studio_kind(img: Image.Image, categorie: str | None, code: str | None = None) -> str | None:
+    """'exterieur' (fond studio complet), 'vitres' (seul l'extérieur vu à travers les vitres) ou None (photo laissée telle quelle)."""
+    if code in NO_GEN_CODES or categorie in ("defaut", "detail"):
+        return None
+    if categorie == "serie":
+        k = classify(img, CLASSIFY_SERIE)
+        return "exterieur" if k.startswith("EXT") else "vitres" if k.startswith("VIT") else None
+    if categorie in ("interieur", "equipement"):
+        return "vitres" if classify(img, CLASSIFY_VITRES).startswith("OUI") else None
+    return "exterieur"
 
-    alpha = np.array(car.getchannel("A"), np.float32) / 255
-    bottom, valid, g = ground_line(alpha)
-    xs = np.where(valid)[0]
-    pad = int(nh * 0.35)
-    Hc = nh + pad
-    Y = np.arange(Hc, dtype=np.float32)[:, None]
 
-    # ombre : contact sous les roues + zone sombre sous la caisse (s'estompe en montant) + halo diffus
-    dist = g[None, :] - Y                                                  # >0 au-dessus du sol
-    inside = (Y >= (np.minimum(bottom, g) - nh * 0.01)[None, :]) & valid[None, :]
-    under = np.where(inside & (dist >= -nh * 0.006), np.exp(-np.clip(dist, 0, None) / (nh * 0.035)), 0).astype(np.float32)
-    edge = np.clip(np.minimum(np.arange(nw) - xs[0], xs[-1] - np.arange(nw)) / (nw * 0.06), 0, 1).astype(np.float32)
-    halo = (np.exp(-(dist / (nh * 0.03)) ** 2) * (0.35 + 0.65 * edge)[None, :] * ((np.arange(nw) >= xs[0]) & (np.arange(nw) <= xs[-1]))[None, :]).astype(np.float32)
-    layer = np.zeros((H, W), np.float32)
-    def put(arr, weight, sigma):
-        tmp = np.zeros((H, W), np.float32)
-        h_ = min(Hc, H - y)
-        tmp[y:y + h_, x:x + nw] = arr[:h_]
-        tmp = cv2.GaussianBlur(tmp, (0, 0), max(1.0, sigma))
-        np.maximum(layer, tmp * weight, out=layer)
-    put(under, 0.70, nh * 0.012)
-    put(halo, 0.40, nh * 0.045)
-
-    bg = np.array(studio_background(W, H), np.float32)
-    bg *= (1 - layer[..., None])
-    bg = Image.fromarray(bg.clip(0, 255).astype(np.uint8), "RGB").convert("RGBA")
-
-    # reflet discret, symétrique par rapport à la ligne de sol
-    if REFLECTION:
-        src = np.array(car)
-        map_x = np.tile(np.arange(nw, dtype=np.float32), (Hc, 1))
-        map_y = (2 * g[None, :] - Y).astype(np.float32)
-        refl = cv2.remap(src, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
-        d = Y - g[None, :]
-        fade = np.clip(1 - d / (nh * 0.28), 0, 1) ** 1.6 * 0.15
-        fade[d < 1] = 0
-        refl[..., 3] = (refl[..., 3].astype(np.float32) * fade).astype(np.uint8)
-        h_ = min(Hc, H - y)
-        bg.alpha_composite(Image.fromarray(refl[:h_], "RGBA"), (x, y))
-    bg.alpha_composite(car, (x, y))
-    return bg.convert("RGB")
+def build_studio(final: Image.Image, categorie: str | None, code: str | None = None) -> Image.Image | None:
+    if STUDIO_MODE == "off":
+        return None
+    kind = studio_kind(final, categorie, code)
+    return make_studio_gemini(final, kind) if kind else None
 
 # --------------------------------------------------------------------------- traitement d'une photo
 def jpeg(img: Image.Image, q: int = JPEG_Q) -> bytes:
@@ -423,8 +438,13 @@ def process_image(data: bytes, need_plate: bool, need_studio: bool, manual_zone:
         boxes = detect_plates(img, strict)
         plaque = "masquee" if boxes else ("non_concernee" if strict else "non_detectee")
     final = mask_plates(img, boxes) if boxes else img
-    studio = make_studio(final) if need_studio else None
+    studio = build_studio(final, "serie" if strict else None) if need_studio else None
     return final, studio, plaque, boxes
+
+
+def mask_only(data: bytes, need_plate: bool, manual_zone: dict | None = None, strict: bool = False):
+    final, _, plaque, boxes = process_image(data, need_plate, False, manual_zone, strict)
+    return final, plaque, boxes
 
 # --------------------------------------------------------------------------- Supabase
 def sb_client():
@@ -458,14 +478,20 @@ def process_row(sb, row: dict) -> bool:
     t0 = time.time()
     try:
         data = sb.storage.from_(BUCKET).download(src)
-        final, studio, plaque, boxes = process_image(data, row["need_plate"], row["need_studio"], row.get("plaque_manuelle"),
-                                                     strict=row.get("categorie") == "serie")
+        final, plaque, boxes = mask_only(data, row["need_plate"], row.get("plaque_manuelle"), strict=row.get("categorie") == "serie")
+        studio, studio_err = None, None
+        if row["need_studio"]:
+            try:
+                studio = build_studio(final, row.get("categorie"), row.get("shot_code"))
+            except Exception as e:                                         # noqa: BLE001
+                studio_err = f"fond studio non généré : {e}"[:500]
+                log.warning("%s : %s", src, studio_err)
         p_final = src.replace("/source/", "/final/")
         p_tfinal = src.replace("/source/", "/thumb_final/")
         upload(sb, p_final, jpeg(final))
         upload(sb, p_tfinal, thumb(final))
         patch = {"path_final": p_final, "path_thumb_final": p_tfinal, "plaque": plaque if (row["need_plate"] or row.get("plaque_manuelle")) else "non_concernee",
-                 "traitement": "termine", "traite_le": now_iso(), "erreur": None}
+                 "traitement": "termine", "traite_le": now_iso(), "erreur": studio_err}
         if studio is not None:
             p_studio = src.replace("/source/", "/studio/")
             p_tstudio = src.replace("/source/", "/thumb_studio/")
@@ -525,7 +551,7 @@ def notify_ready(sb):
 
 def run_once(sb) -> int:
     reset_stale(sb)
-    rows = (sb.table("photo_images").select("id,path_source,need_plate,need_studio,plaque_manuelle,essais,categorie")
+    rows = (sb.table("photo_images").select("id,path_source,need_plate,need_studio,plaque_manuelle,essais,categorie,shot_code")
             .eq("traitement", "en_attente").order("created_at").limit(BATCH).execute().data)
     done = sum(1 for r in rows if process_row(sb, r))
     notify_ready(sb)
