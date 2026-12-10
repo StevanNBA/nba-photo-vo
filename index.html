@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2747">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Photo VO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-512.png">
+<title>NBA Photo VO</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+:root{--navy:#0f2747;--navy2:#1d3d66;--acc:#f26b1d;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--bg:#f2f4f7;--card:#fff;--txt:#0f172a;--mut:#64748b;--line:#e2e8f0;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+a{color:var(--navy2);cursor:pointer}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:26px 0 10px}
+.top{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
+.top h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .ib{min-width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;padding:0 10px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+.narrow{max-width:560px}
+.card{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 0 0 1px rgba(15,23,42,.04);margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;background:var(--navy);color:#fff;font-weight:650;text-decoration:none}
+.btn.big{min-height:62px;font-size:18px;width:100%}
+.btn.full{width:100%}
+.btn.acc{background:var(--acc)}
+.btn.ok{background:var(--ok)}
+.btn.err{background:var(--err)}
+.btn.ghost{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.mut{color:var(--mut)} .small{font-size:13px}
+input,select,textarea{font:inherit;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--txt)}
+input:focus,textarea:focus{outline:2px solid var(--navy2);outline-offset:0;border-color:transparent}
+label.f{display:block;font-weight:650;font-size:14px;margin:14px 0 6px}
+.immat{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650;padding:3px 8px;border-radius:99px;background:#eef2f7;color:#475569;white-space:nowrap}
+.badge.ok{background:#dcfce7;color:#166534}.badge.warn{background:#fef3c7;color:#92400e}.badge.err{background:#fee2e2;color:#991b1b}.badge.info{background:#dbeafe;color:#1e40af}
+.demo{background:#fff7ed;border:1px dashed #fdba74;color:#9a3412;padding:10px 14px;border-radius:12px;font-size:14px;margin-bottom:14px}
+.list .item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:#fff;margin-bottom:8px;box-shadow:0 0 0 1px rgba(15,23,42,.05);cursor:pointer}
+.item .th{width:84px;height:63px;border-radius:8px;background:#e5e7eb center/cover no-repeat;flex:none}
+.item .meta{flex:1;min-width:0}
+.item .meta div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.chk:last-child{border:0}
+.chk input{width:26px;height:26px;flex:none;margin:0;accent-color:var(--ok)}
+.qbadge{font-size:13px;font-weight:650;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.14);white-space:nowrap}
+.qbadge.pending{background:#f59e0b;color:#111}
+.qbadge.error{background:#ef4444;color:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:8px 14px;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;font-size:14px}
+.chip.on{background:var(--navy);color:#fff;box-shadow:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
+.tile{background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px rgba(15,23,42,.06)}
+.tile .img{aspect-ratio:4/3;background:#e5e7eb center/cover no-repeat;position:relative;cursor:zoom-in}
+.tile .img .n{position:absolute;left:8px;top:8px;background:rgba(15,23,42,.75);color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:2px 6px}
+.tile .img.missing{display:flex;align-items:center;justify-content:center;color:var(--mut);font-weight:600;cursor:default;background:repeating-linear-gradient(45deg,#f1f5f9,#f1f5f9 10px,#e2e8f0 10px,#e2e8f0 20px)}
+.tile .body{padding:10px}
+.tile .lbl{font-weight:650;font-size:14px;margin-bottom:6px}
+.tile .bdg{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}
+.tile .acts{display:flex;gap:6px;margin-top:8px}
+.tile .acts button{flex:1;min-height:36px;border-radius:9px;font-weight:650;font-size:14px;box-shadow:inset 0 0 0 1.5px var(--line)}
+.tile .acts .on-ok{background:#dcfce7;color:#166534;box-shadow:inset 0 0 0 1.5px #86efac}
+.tile .acts .on-ref{background:#fee2e2;color:#991b1b;box-shadow:inset 0 0 0 1.5px #fca5a5}
+.tile.ref{box-shadow:0 0 0 2px #fca5a5}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
+.kv b{color:var(--mut);font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0f172a;color:#fff;padding:12px 18px;border-radius:12px;z-index:100;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center}
+.toast.err{background:var(--err)} .toast.ok{background:var(--ok)}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:90;display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{background:#fff;color:var(--txt);border-radius:16px;padding:18px;width:min(460px,100%);max-height:90vh;overflow:auto}
+.mbox h3{margin:0 0 10px;font-size:18px}
+.mopts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.mopts .btn.sel{background:var(--navy);color:#fff}
+.minput{margin-top:10px}
+.mact{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.mact .btn{flex:1}
+.progress{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--ok);width:0}
+.login{max-width:420px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 40px) 18px}
+.login .logo{font-size:44px;text-align:center}
+.login h1{text-align:center;margin:6px 0 2px}
+.err-t{color:var(--err);font-weight:600;min-height:1.4em}
+/* ---------- Écran de prise de vue ---------- */
+#cam{position:fixed;inset:0;background:#05080f;color:#fff;display:flex;align-items:stretch;z-index:30;user-select:none;-webkit-user-select:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#cam .c-left{flex:1;min-width:0;padding:10px 12px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+#cam .c-prog{font-size:12px;color:#94a3b8;font-weight:600}
+#cam .c-label{font-size:19px;font-weight:800;line-height:1.15}
+#cam .c-pos{font-size:11px;font-weight:800;color:#fbbf24;text-transform:uppercase;letter-spacing:.04em}
+#cam .c-hint{font-size:13px;color:#cbd5e1;line-height:1.35}
+#cam .c-map svg{width:100%;max-width:120px;display:block}
+#cam .c-lbtns{display:flex;gap:6px;margin-top:auto}
+#cam .c-lbtns button,#cam .c-right .sm{background:rgba(255,255,255,.1);color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:600}
+#cam .vf{position:relative;align-self:center;background:#000;overflow:hidden;flex:none}
+#cam video,#cam #revImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cam #revImg{object-fit:contain;background:#000}
+#cam #guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#guide .sil{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.9);stroke-width:1.6;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+#guide .sil2{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.2;vector-effect:non-scaling-stroke}
+#guide .frame{fill:none;stroke:rgba(255,255,255,.75);stroke-width:1.6;stroke-dasharray:7 5;vector-effect:non-scaling-stroke}
+#guide .ground{stroke:#fbbf24;stroke-width:2.2;vector-effect:non-scaling-stroke}
+#guide .corner{stroke:#fbbf24;stroke-width:1.8;stroke-dasharray:8 6;vector-effect:non-scaling-stroke}
+#guide .center{stroke:rgba(255,255,255,.4);stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
+#guide .plate{fill:rgba(251,191,36,.25);stroke:#fbbf24;vector-effect:non-scaling-stroke}
+#guide .third{fill:none;stroke:rgba(255,255,255,.28);vector-effect:non-scaling-stroke}
+#guide text{fill:#fff;font:700 9px system-ui,sans-serif;paint-order:stroke;stroke:rgba(0,0,0,.65);stroke-width:2.6px;letter-spacing:.03em}
+#guide text.zone{font-size:12px;fill:#fde68a}
+#cam .level{position:absolute;left:50%;top:50%;width:62%;height:0;border-top:2px solid #f87171;box-shadow:0 0 0 1px rgba(0,0,0,.35);transform:translate(-50%,-50%);pointer-events:none;transition:border-color .15s}
+#cam .level.ok{border-top-color:#4ade80}
+#cam .vf-chips{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none}
+#cam .vf-chips span{background:rgba(0,0,0,.6);padding:4px 8px;border-radius:8px;font-size:12px;font-weight:650}
+#cam .vf-chips span.red{background:#dc2626}
+#cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+#cam .flash.on{opacity:.85;transition:none}
+#cam .native-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:#0b1220}
+#cam .c-right{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px 6px}
+#cam .c-right > div{display:flex;flex-direction:column;align-items:center;gap:9px;width:100%}
+#cam .shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;padding:5px;background:transparent}
+#cam .shutter span{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:background .15s}
+#cam .shutter.blocked{border-color:#f87171}
+#cam .shutter.blocked span{background:#7f1d1d}
+#cam .c-state{font-size:12px;font-weight:700;text-align:center;min-height:32px;line-height:1.25}
+#cam .c-state.ok{color:#4ade80}#cam .c-state.bad{color:#fca5a5}#cam .c-state.warn{color:#fcd34d}
+#cam .c-right .sm{width:100%}
+#cam .c-right .btn{width:100%;min-height:52px;font-size:15px;padding:0 8px}
+#cam #revWarn{font-size:12px;font-weight:650;color:#fcd34d;text-align:center;display:flex;flex-direction:column;gap:4px}
+#cam #revWarn .bad{color:#fca5a5}
+#cam .c-q{font-size:11px;color:#94a3b8;text-align:center}
+#cam .zoombar{display:flex;gap:4px;width:100%}
+#cam .zoombar button{flex:1;background:rgba(255,255,255,.1);color:#fff;border-radius:99px;padding:6px 0;font-size:12px;font-weight:700}
+#cam .zoombar button.on{background:#fbbf24;color:#111}
+#cam .rotate{position:absolute;inset:0;background:#05080f;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:5;text-align:center;padding:24px}
+#cam .rotate div{font-size:64px;animation:rot 1.6s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#cam .rotate{display:flex}#cam.grid-open .rotate{display:none}}
+#cam .grid-ov{position:absolute;inset:0;background:#0b1220;z-index:8;overflow:auto;padding:14px}
+#cam .grid-ov .gh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#cam .grid-ov .gh h3{flex:1;margin:0}
+#cam .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#cam .sg button{background:#111a2e;border-radius:10px;overflow:hidden;text-align:left;color:#fff;box-shadow:inset 0 0 0 1px #1e293b}
+#cam .sg .t{aspect-ratio:4/3;background:#1e293b center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:22px;color:#475569}
+#cam .sg .l{font-size:12px;padding:6px 8px;font-weight:600;display:flex;gap:4px;align-items:center}
+#cam .sg .cur{box-shadow:inset 0 0 0 2px var(--acc)}
+#cam .sg .ref{box-shadow:inset 0 0 0 2px #ef4444}
+/* ---------- Visionneuse ---------- */
+.lb{position:fixed;inset:0;background:rgba(5,8,15,.94);z-index:60;display:flex;flex-direction:column;color:#fff}
+.lb .lbh{display:flex;align-items:center;gap:8px;padding:10px 14px;flex-wrap:wrap}
+.lb .lbh .t{flex:1;font-weight:700;min-width:160px}
+.lb .lbh button{background:rgba(255,255,255,.12);color:#fff;border-radius:9px;padding:7px 12px;font-weight:600;font-size:14px}
+.lb .lbh button.on{background:#fff;color:#0f172a}
+.lb .stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 50px 12px}
+.lb .stage .pic{position:relative;max-width:100%;max-height:100%;display:inline-block;line-height:0}
+.lb .stage img{max-width:100%;max-height:calc(100vh - 130px);display:block;border-radius:6px}
+.lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:64px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-size:24px}
+.lb .nav.p{left:4px}.lb .nav.n{right:4px}
+.lb .zone{position:absolute;border:2px solid #fbbf24;background:rgba(251,191,36,.25);pointer-events:none}
+.lb .draw{position:absolute;inset:0;cursor:crosshair;touch-action:none}
+.lb .tip{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:#f59e0b;color:#111;font-weight:700;font-size:13px;padding:6px 10px;border-radius:8px;line-height:1.3}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,1fr)}.tile .acts button{font-size:13px}.lb .stage{padding:0 4px 8px}.lb .nav{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* =====================================================================
+   NBA PHOTO VO — prise de vue guidée par les préparateurs esthétiques
+   ---------------------------------------------------------------------
+   1. Remplir CONFIG (Supabase). Si l'URL reste vide : MODE DÉMO
+      (tout reste sur l'appareil, pas d'envoi, pas de traitement serveur).
+   2. La série de photos se règle dans SHOTS (ordre = ordre Spider-VO).
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: 'https://gkerabnnyaeimgietjlf.supabase.co',   // projet Supabase « nba-photo-vo »
+  SUPABASE_ANON_KEY: 'sb_publishable_ShUq5KOsEbEg1ChVAq2X2A_jp0iqj50',   // clé publique (publishable) : elle peut figurer dans l'app
+  BUCKET: 'photos-vo',
+  LOGIN_DOMAIN: 'photo.nba.local', // identifiant court « julien » => julien@photo.nba.local
+  OUT_W: 2048,                  // largeur des photos envoyées (format 4:3 => 2048 x 1536, comme vos séries actuelles)
+  JPEG_Q: 0.88,
+  THUMB_W: 480,
+  TILT_MAX_EXT: 3,              // inclinaison max (en degrés) pour déclencher une vue extérieure
+  TILT_MAX_INT: 6,              // idem intérieur / détails
+  PITCH_MIN_EXT: -14,           // en dessous : « tu photographies de trop haut »
+  PITCH_MAX_EXT: 10,
+  BLUR_MIN: 90,                 // netteté mini : en dessous, alerte « photo floue » (série de référence : 428 au plus bas)
+  LUMA_MIN: 55, LUMA_MAX: 195, CLIP_MAX: 0.10,   // luminosité (série de référence : intérieurs à 66 au plus sombre)
+  // zoom : appliqué photo par photo (champ z de SHOTS) quand le téléphone le permet (Android) ; jamais ×1
+};
+
+/* Série de photos : procédure NBA (ordre de prise = ordre dans le ZIP pour Spider-VO).
+   pos : position du préparateur · z : zoom conseillé · req : obligatoire (sinon « si équipé »)
+   cat : exterieur | interieur | detail · plate : plaque remplacée par le cache DISTINXION · studio : fond studio possible
+   guide : repères du viseur · angle : où se placer pour les vues extérieures (0 = face avant, sens horaire) */
+const POS = {ext:'Extérieur', avd:'Depuis la porte avant droite', ard:'Depuis la porte arrière droite', coffre:'Depuis le coffre',
+             avg:'Depuis la porte avant gauche', cond:'Assis au poste de conduite (siège reculé à fond)', fin:'Pour finir'};
+const SHOTS = [
+  // ---------- Extérieur : paysage, zoom ×2 minimum (×3 si recul), feux en plein phares si LED ----------
+  {code:'ext_34avg', pos:'ext', z:2, label:'3/4 avant gauche', cat:'exterieur', req:true, plate:true, studio:true, angle:315, guide:{t:'34', corner:150, l:'AVANT', r:'CÔTÉ GAUCHE'},
+   hint:"Photo principale. Voiture devant le bardage, feux en plein phares (si LED). Zoom ×2 (×3 si tu as le recul) : recule jusqu'à ce que la voiture touche les deux traits. Hauteur des phares. Roues avant braquées vers toi."},
+  {code:'ext_av', pos:'ext', z:2, label:'Face avant', cat:'exterieur', req:true, plate:true, studio:true, angle:0, guide:{t:'av'},
+   hint:"Bien au centre, face à la calandre, zoom ×2. Hauteur des phares, roues droites."},
+  {code:'ext_pd', pos:'ext', z:2, label:'Profil droit', cat:'exterieur', req:true, plate:false, studio:true, angle:90, guide:{t:'profil', front:'r'},
+   hint:"Face au milieu de la voiture, bien perpendiculaire, zoom ×2. Les deux roues entières."},
+  {code:'ext_34ard', pos:'ext', z:2, label:'3/4 arrière droit', cat:'exterieur', req:true, plate:true, studio:true, angle:135, guide:{t:'34', corner:150, l:'ARRIÈRE', r:'CÔTÉ DROIT'},
+   hint:"Face à l'angle arrière droit, zoom ×2, la voiture touche les deux traits. Feux allumés."},
+  {code:'ext_hayon', pos:'ext', z:2, label:'Hayon ouvert', cat:'exterieur', req:true, plate:true, studio:false, angle:135, guide:{t:'34', corner:150, l:'ARRIÈRE', r:'CÔTÉ DROIT'},
+   hint:"Même position que la photo précédente, coffre grand ouvert et vide."},
+  {code:'ext_ar', pos:'ext', z:2, label:'Face arrière', cat:'exterieur', req:false, plate:true, studio:true, angle:180, guide:{t:'ar'},
+   hint:"Bien au centre, face au hayon fermé, zoom ×2."},
+  {code:'ext_pg', pos:'ext', z:2, label:'Profil gauche', cat:'exterieur', req:false, plate:false, studio:true, angle:270, guide:{t:'profil', front:'l'},
+   hint:"Face au milieu de la voiture côté conducteur, zoom ×2."},
+  {code:'ext_optique_av', pos:'ext', z:2, label:'Optique avant', cat:'detail', req:true, guide:{t:'int'},
+   hint:"Phare allumé, en gros plan, bien net. Zoom ×2 à ×3."},
+  {code:'ext_optique_ar', pos:'ext', z:2, label:'Optique arrière', cat:'detail', req:true, guide:{t:'int'},
+   hint:"Feu arrière allumé, en gros plan. Zoom ×2 à ×3."},
+  {code:'det_avant', pos:'ext', z:2, label:'Détail avant : phare et jante', cat:'detail', req:true, guide:{t:'int'},
+   hint:"Accroupi à l'angle avant gauche : phare et roue avant dans le cadre."},
+  {code:'det_jante_avg', pos:'ext', z:2, label:'Jante avant gauche', cat:'detail', req:false, guide:{t:'jante'},
+   hint:"Seulement si la jante (ou l'enjoliveur) n'est pas rayée, sinon Passer. Pneu entier dans le cercle, logo à l'horizontale."},
+  {code:'det_jante_avd', pos:'ext', z:2, label:'Jante avant droite', cat:'detail', req:false, guide:{t:'jante'},
+   hint:"Seulement si elle n'est pas rayée, sinon Passer. Logo à l'horizontale."},
+  {code:'det_jante_ard', pos:'ext', z:2, label:'Jante arrière droite', cat:'detail', req:false, guide:{t:'jante'},
+   hint:"Seulement si elle n'est pas rayée, sinon Passer. Logo à l'horizontale."},
+  {code:'det_jante_arg', pos:'ext', z:2, label:'Jante arrière gauche', cat:'detail', req:false, guide:{t:'jante'},
+   hint:"Seulement si elle n'est pas rayée, sinon Passer. Logo à l'horizontale."},
+  // ---------- Depuis la porte avant droite ----------
+  {code:'int_sieges_av', pos:'avd', z:1.1, label:'Sièges avant', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Porte avant droite ouverte : les deux sièges avant, alignés, appuie-têtes en position basse."},
+  {code:'int_sieges_detail', pos:'avd', z:2, label:'Détails des sièges avant', cat:'interieur', req:false, guide:{t:'int'},
+   hint:"Monogramme, surpiqûres, sellerie particulière."},
+  {code:'int_toit_int', pos:'avd', z:1.1, label:"Toit ouvrant (vu de l'intérieur)", cat:'interieur', req:false, guide:{t:'int'},
+   hint:"Ouvert. Ajoute fermé et velum avec ＋ Équipement."},
+  {code:'int_reglage_passager', pos:'avd', z:2, label:'Réglage du siège passager', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Commandes du siège passager, zoom ×2 à ×3."},
+  // ---------- Depuis la porte arrière droite ----------
+  {code:'int_planche_biais', pos:'ard', z:1.1, label:'Tableau de bord de biais', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Porte arrière droite ouverte, en tant que passager : tableau de bord de biais."},
+  {code:'int_planche_centre', pos:'ard', z:1.1, label:'Tableau de bord central', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Bien au centre, entre les deux sièges avant."},
+  {code:'int_planche_large', pos:'ard', z:0.5, label:'Tableau de bord grand angle', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Zoom ×0,5 (grand angle) : tout l'habitacle avant dans le cadre."},
+  {code:'int_volant_centre', pos:'ard', z:2, label:'Volant entre les sièges', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Depuis l'arrière, entre les deux sièges avant, zoom ×2 à ×3."},
+  {code:'int_toit_ext', pos:'ard', z:2, label:"Toit ouvrant vu de l'extérieur", cat:'interieur', req:false, guide:{t:'int'},
+   hint:"De l'extérieur, en plongeant vers le volant, zoom ×2 à ×3."},
+  {code:'int_sieges_ar', pos:'ard', z:1.1, label:'Sièges arrière', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Banquette entière, ceintures à plat."},
+  {code:'int_accoudoir_ar', pos:'ard', z:1.1, label:'Accoudoir arrière', cat:'interieur', req:false, guide:{t:'int'}, hint:"Accoudoir déplié."},
+  {code:'int_clim_ar', pos:'ard', z:1.1, label:'Climatisation, aérateurs et USB arrière', cat:'interieur', req:false, guide:{t:'int'},
+   hint:"Commandes au niveau des pieds de la place centrale."},
+  {code:'int_tablettes', pos:'ard', z:1.1, label:'Tablettes aviation', cat:'interieur', req:false, guide:{t:'int'}, hint:"Tablettes dépliées."},
+  {code:'int_modularite', pos:'ard', z:1.1, label:'Modularité des sièges', cat:'interieur', req:false, guide:{t:'int'},
+   hint:"7 places ou ludospace : une configuration par photo (les suivantes avec ＋ Équipement)."},
+  // ---------- Depuis le coffre ----------
+  {code:'int_coffre', pos:'coffre', z:1.1, label:'Coffre', cat:'interieur', req:true, guide:{t:'int'}, hint:"Coffre vide et propre, cache-bagages en place."},
+  {code:'int_double_plancher', pos:'coffre', z:1.1, label:'Double plancher', cat:'interieur', req:false, guide:{t:'int'}, hint:"Plancher relevé."},
+  {code:'int_roue_secours', pos:'coffre', z:1.1, label:'Roue de secours', cat:'interieur', req:false, guide:{t:'int'}, hint:"Roue de secours ou kit anti-crevaison."},
+  {code:'int_bouton_hayon', pos:'coffre', z:2, label:'Bouton du hayon électrique', cat:'interieur', req:false, guide:{t:'int'}, hint:"En gros plan, zoom ×2."},
+  {code:'int_bouton_attelage', pos:'coffre', z:2, label:"Bouton de l'attelage", cat:'interieur', req:false, guide:{t:'int'}, hint:"En gros plan, zoom ×2."},
+  {code:'det_attelage', pos:'coffre', z:2, label:'Attelage', cat:'detail', req:false, guide:{t:'int'}, hint:"Attelage sorti."},
+  {code:'int_7places', pos:'coffre', z:1.1, label:'Configurations 7 places', cat:'interieur', req:false, guide:{t:'int'},
+   hint:"Toutes les configurations possibles, une par photo (les suivantes avec ＋ Équipement). Ça doit paraître simple et rapide."},
+  // ---------- Depuis la porte avant gauche ----------
+  {code:'int_planche_cond', pos:'avg', z:1.1, label:'Tableau de bord côté conducteur', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Porte avant gauche ouverte : tableau de bord vu du conducteur."},
+  {code:'int_vitres', pos:'avg', z:2, label:'Boutons des vitres et rétroviseurs', cat:'interieur', req:true, guide:{t:'int'}, hint:"Contre-porte conducteur, zoom ×2."},
+  {code:'int_visibilite', pos:'avg', z:2, label:'Pack visibilité', cat:'interieur', req:false, guide:{t:'int'},
+   hint:"Commandes d'allumage automatique des feux, essuie-glaces automatiques…"},
+  {code:'int_hayon_porte', pos:'avg', z:2, label:'Bouton du hayon (portière)', cat:'interieur', req:false, guide:{t:'int'}, hint:"En gros plan, zoom ×2."},
+  {code:'int_volant_fenetre', pos:'avg', z:2, label:'Volant par la fenêtre', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Porte fermée, vitre mi-ouverte : le volant, zoom ×2 à ×3."},
+  {code:'int_reglage_cond', pos:'avg', z:2, label:'Réglage du siège conducteur', cat:'interieur', req:true, guide:{t:'int'}, hint:"Commandes du siège conducteur, zoom ×2 à ×3."},
+  // ---------- Assis au poste de conduite ----------
+  {code:'int_volant', pos:'cond', z:1.1, label:'Volant', cat:'interieur', req:true, guide:{t:'int'}, hint:"Siège reculé à fond, volant droit."},
+  {code:'int_volant_g', pos:'cond', z:2, label:'Volant zoomé à gauche', cat:'interieur', req:true, guide:{t:'int'}, hint:"Commandes gauches, palettes visibles si équipé."},
+  {code:'int_volant_d', pos:'cond', z:2, label:'Volant zoomé à droite', cat:'interieur', req:true, guide:{t:'int'}, hint:"Commandes droites, palettes visibles si équipé."},
+  {code:'int_monogramme_volant', pos:'cond', z:2, label:'Monogramme du volant', cat:'interieur', req:false, guide:{t:'int'}, hint:"Logo ou monogramme spécial (M, RS, GT…)."},
+  {code:'int_compteur', pos:'cond', z:1.1, label:'Compteur', cat:'interieur', req:true, guide:{t:'compteur'},
+   hint:"Contact mis, légèrement de biais vers la gauche, kilométrage lisible, aucun voyant."},
+  {code:'int_comodo_g', pos:'cond', z:2, label:'Commodo gauche', cat:'interieur', req:true, guide:{t:'int'}, hint:"En gros plan, zoom ×2."},
+  {code:'int_comodo_d', pos:'cond', z:2, label:'Commodo droit', cat:'interieur', req:true, guide:{t:'int'}, hint:"En gros plan, zoom ×2."},
+  {code:'int_demarrage', pos:'cond', z:2, label:'Bouton de démarrage', cat:'interieur', req:false, guide:{t:'int'}, hint:"En gros plan."},
+  {code:'int_hud', pos:'cond', z:1.1, label:'Affichage tête haute', cat:'interieur', req:false, guide:{t:'int'}, hint:"Contact mis, affichage visible sur le pare-brise."},
+  {code:'int_ecran', pos:'cond', z:1.1, label:'Écran central sur le GPS', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Coude posé sur l'accoudoir, pour toujours avoir le même point de vue. Ensuite, tous les menus utiles avec ＋ Équipement."},
+  {code:'int_carplay', pos:'cond', z:1.1, label:'Apple CarPlay', cat:'interieur', req:false, guide:{t:'int'},
+   hint:"À prendre absolument s'il est présent, même en filaire. Destination : NBA L'Automobile."},
+  {code:'int_clim', pos:'cond', z:1.1, label:'Gestion de la climatisation', cat:'interieur', req:true, guide:{t:'int'}, hint:"Commandes allumées, de face."},
+  {code:'int_boutons_ecran', pos:'cond', z:1.1, label:"Boutons sous l'écran", cat:'interieur', req:false, guide:{t:'int'}, hint:"Rangée de boutons sous l'écran central."},
+  {code:'int_rangements', pos:'cond', z:1.1, label:'Rangements de la console', cat:'interieur', req:false, guide:{t:'int'}, hint:"Rangements ouverts."},
+  {code:'int_induction', pos:'cond', z:1.1, label:'Chargeur à induction', cat:'interieur', req:false, guide:{t:'int'}, hint:"Emplacement du chargeur."},
+  {code:'int_levier', pos:'cond', z:1.1, label:'Levier de vitesses', cat:'interieur', req:true, guide:{t:'int'}, hint:"Levier et commandes autour."},
+  {code:'int_frein', pos:'cond', z:1.1, label:'Frein de parking et accoudoir', cat:'interieur', req:true, guide:{t:'int'}, hint:"Frein de parking, accoudoir central."},
+  // ---------- Pour finir ----------
+  {code:'det_moteur', pos:'fin', z:1.1, label:'Compartiment moteur', cat:'detail', req:false, guide:{t:'int'}, hint:"Capot ouvert, vue d'ensemble."},
+  {code:'det_cles', pos:'fin', z:1.1, label:'Clés et carnet', cat:'detail', req:false, guide:{t:'int'}, hint:"Clés et carnet d'entretien sur le siège conducteur."},
+];
+SHOTS.forEach((s,i)=>{ s.ordre = i+1; s.plate = !!s.plate; s.studio = !!s.studio; });
+
+/* Check-list avant les photos extérieures */
+const CHECKLIST = [
+  'Véhicule propre et sec (carrosserie, vitres, jantes)',
+  'Garé devant le bardage, parallèle au mur, rien autour (cônes, autres voitures, poubelles)',
+  'Rétroviseurs dépliés, vitres et toit fermés, essuie-glaces en place',
+  'Feux allumés en plein phares (si feux à LED)',
+  'Roues avant droites, logos de jantes bien orientés si possible',
+];
+/* Check-list avant les photos intérieures (affichée au moment de passer à l'intérieur) */
+const CHECKLIST_INT = [
+  'Sièges à la même hauteur, inclinaison des dossiers similaire',
+  'Sièges avant alignés',
+  'Appuie-têtes à la même hauteur, en position basse',
+  'Ceintures à plat (pas enroulées)',
+  'Volant droit',
+  'Tapis papier du siège conducteur retiré (à remettre après)',
+  'Écran central sur quelque chose d’intéressant (GPS)',
+  'Toit ouvrant ouvert (si équipé)',
+];
+const DEFAUT_TYPES = ['Rayure','Choc / bosse','Jante abîmée','Pare-brise','Sellerie','Autre'];
+/* Photos d'équipements : nombre libre, selon le véhicule (comme les écrans, comodos… de la série de référence) */
+const EQUIP_TYPES = ['Écran / menu','Détail extérieur (monogramme, calandre…)','Toit ouvrant (autre position)','Configuration des sièges','Commandes au volant','Éclairage / comodos','Aides à la conduite','Autre'];
+const isExtra = shot => shot && (shot.cat === 'defaut' || shot.cat === 'equipement');
+const WARN_LABEL = {floue:'Photo floue', sombre:'Trop sombre', claire:'Trop claire', reflets:'Reflets / zones brûlées', verticale:'Photo prise à la verticale', plongee:'Prise de trop haut', penchee:'Téléphone penché'};
+const STATUT = {en_cours:['En cours','info'], a_valider:['À valider','warn'], a_refaire:['À refaire','err'], valide:['Validé','ok']};
+
+/* =========================== Utilitaires =========================== */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const nowIso = () => new Date().toISOString();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); });
+function normImmat(s){ const c = String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,''); const m = c.match(/^([A-Z]{2})(\d{3})([A-Z]{2})$/); return m ? `${m[1]}-${m[2]}-${m[3]}` : c; }
+const immatFile = s => String(s||'VEHICULE').replace(/[^A-Z0-9-]/gi,'');
+const fmtDate = iso => iso ? new Date(iso).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+const shotByCode = code => SHOTS.find(s => s.code === code);
+const reqShots = () => SHOTS.filter(s => s.req);
+const isExt = shot => shot && shot.cat === 'exterieur';
+function toast(msg, kind=''){ const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), kind==='err' ? 5000 : 2600); }
+function canvas(w,h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+const toBlob = (c, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Encodage JPEG impossible')), 'image/jpeg', q));
+
+function modal({title, html='', input=null, options=null, ok='OK', cancel='Annuler', danger=false}){
+  return new Promise(res => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="mbox"><h3>${esc(title)}</h3><div class="mbody">${html}</div>
+      ${options ? `<div class="mopts">${options.map((o,i)=>`<button class="btn ghost" data-i="${i}">${esc(o)}</button>`).join('')}</div>` : ''}
+      ${input !== null ? `<textarea class="minput" rows="3" placeholder="${esc(input)}"></textarea>` : ''}
+      <div class="mact">${cancel ? `<button class="btn ghost" data-r="0">${esc(cancel)}</button>` : ''}${ok ? `<button class="btn ${danger?'err':'acc'}" data-r="1">${esc(ok)}</button>` : ''}</div></div>`;
+    document.body.appendChild(m);
+    const ta = m.querySelector('textarea'); let choice = null;
+    const close = v => { m.remove(); res(v ? {ok:true, text: ta ? ta.value.trim() : '', choice} : null); };
+    m.addEventListener('click', e => {
+      const o = e.target.closest('[data-i]');
+      if (o){ choice = +o.dataset.i; $$('[data-i]', m).forEach(b => b.classList.toggle('sel', b === o)); return; }
+      const b = e.target.closest('[data-r]'); if (b && !b.disabled) close(b.dataset.r === '1');
+    });
+    if (ta) setTimeout(() => ta.focus(), 60);
+  });
+}
+
+/* =========================== Stockage local (IndexedDB) =========================== */
+const IDB = {
+  db: null,
+  open(){
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('nba-photo-vo', 1);
+      r.onupgradeneeded = () => { const d = r.result;
+        d.createObjectStore('queue', {keyPath:'seq', autoIncrement:true});
+        d.createObjectStore('sessions', {keyPath:'id'});
+        d.createObjectStore('thumbs');
+        d.createObjectStore('demo_files');
+        d.createObjectStore('demo_veh', {keyPath:'id'});
+        d.createObjectStore('demo_img', {keyPath:'id'}); };
+      r.onsuccess = () => { this.db = r.result; res(this.db); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  async tx(store, mode, fn){
+    const d = await this.open();
+    return new Promise((res, rej) => { const t = d.transaction(store, mode); let out; const rq = fn(t.objectStore(store));
+      if (rq) rq.onsuccess = () => { out = rq.result; };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+  },
+  get(st, k){ return this.tx(st, 'readonly', s => s.get(k)); },
+  put(st, v, k){ return this.tx(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k)); },
+  del(st, k){ return this.tx(st, 'readwrite', s => s.delete(k)); },
+  all(st){ return this.tx(st, 'readonly', s => s.getAll()); },
+  count(st){ return this.tx(st, 'readonly', s => s.count()); },
+  first(st){ return this.tx(st, 'readonly', s => s.getAll(null, 1)).then(a => a && a[0]); },
+};
+
+/* =========================== Back-ends =========================== */
+function buildPhotoRow(it){
+  const sh = it.shot, name = `${pad(sh.ordre)}_${sh.code}_${it.ts}.jpg`;
+  const path_source = `${it.vehiculeId}/source/${name}`, path_thumb = `${it.vehiculeId}/thumb/${name}`;
+  const work = sh.plate || sh.studio;
+  return { path_source, path_thumb, row: {
+    vehicule_id: it.vehiculeId, shot_code: sh.code, shot_label: sh.label, ordre: sh.ordre, categorie: sh.cat, obligatoire: !!sh.req,
+    path_source, path_thumb, need_plate: !!sh.plate, need_studio: !!sh.studio,
+    path_final: work ? null : path_source, path_thumb_final: work ? null : path_thumb, path_studio: null, path_thumb_studio: null,
+    plaque: sh.plate ? null : 'non_concernee', plaque_manuelle: null,
+    traitement: work ? 'en_attente' : 'termine', traitement_debut: null, traite_le: work ? null : nowIso(), essais: 0, erreur: null,
+    qualite: it.qualite || null, commentaire: it.commentaire || null, validation: 'en_attente', validation_note: null, pris_par_nom: it.par || null } };
+}
+
+class SupaBackend {
+  constructor(){ this.demo = false; this.sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY); this.cache = new Map(); }
+  async session(){ const {data} = await this.sb.auth.getSession(); return data.session; }
+  async login(id, pwd){
+    const email = id.includes('@') ? id.trim() : `${id.trim().toLowerCase()}@${CONFIG.LOGIN_DOMAIN}`;
+    const {data, error} = await this.sb.auth.signInWithPassword({email, password: pwd}); if (error) throw error; return data.session; }
+  async logout(){ await this.sb.auth.signOut(); }
+  async profil(user){
+    const {data} = await this.sb.from('photo_profils').select('*').eq('user_id', user.id).maybeSingle();
+    return { nom: (data && data.nom) || user.email.split('@')[0], role: (data && data.role) || 'preparateur' }; }
+  async upsertVehicule(v){ const {error} = await this.sb.from('photo_vehicules').upsert(v, {onConflict:'id'}); if (error) throw error; }
+  async patchVehicule(id, p){ const {error} = await this.sb.from('photo_vehicules').update(p).eq('id', id); if (error) throw error; }
+  async uploadPhoto(it){
+    const {path_source, path_thumb, row} = buildPhotoRow(it);
+    const st = this.sb.storage.from(CONFIG.BUCKET);
+    let r = await st.upload(path_source, it.blob, {contentType:'image/jpeg', upsert:true}); if (r.error) throw r.error;
+    r = await st.upload(path_thumb, it.thumb, {contentType:'image/jpeg', upsert:true}); if (r.error) throw r.error;
+    const {error} = await this.sb.from('photo_images').upsert(row, {onConflict:'vehicule_id,shot_code'}); if (error) throw error;
+  }
+  async listVehicules(){
+    const {data, error} = await this.sb.from('photo_vehicules')
+      .select('*, photo_images(id,shot_code,ordre,obligatoire,categorie,traitement,validation,plaque,path_thumb,path_thumb_studio)')
+      .order('updated_at', {ascending:false}).limit(250);
+    if (error) throw error; return data; }
+  async findByImmat(immat){
+    const {data, error} = await this.sb.from('photo_vehicules').select('id,immat,statut,marque_modele,created_at,prepare_par_nom')
+      .eq('immat', immat).neq('statut','valide').order('created_at', {ascending:false}).limit(3);
+    if (error) throw error; return data; }
+  async getVehicule(id){
+    const a = await this.sb.from('photo_vehicules').select('*').eq('id', id).single(); if (a.error) throw a.error;
+    const b = await this.sb.from('photo_images').select('*').eq('vehicule_id', id).order('ordre'); if (b.error) throw b.error;
+    return {veh: a.data, imgs: b.data}; }
+  async updateImage(id, p){ const {error} = await this.sb.from('photo_images').update(p).eq('id', id); if (error) throw error; }
+  async urls(paths){
+    const now = Date.now(), out = {};
+    const need = [...new Set(paths.filter(p => p && !(this.cache.has(p) && this.cache.get(p).exp > now)))];
+    for (let i = 0; i < need.length; i += 100){
+      const {data, error} = await this.sb.storage.from(CONFIG.BUCKET).createSignedUrls(need.slice(i, i+100), 3600);
+      if (error) throw error;
+      (data || []).forEach(d => { if (d.signedUrl) this.cache.set(d.path, {url: d.signedUrl, exp: now + 3300e3}); });
+    }
+    paths.forEach(p => { if (p && this.cache.has(p)) out[p] = this.cache.get(p).url; });
+    return out; }
+  async blob(path){ const {data, error} = await this.sb.storage.from(CONFIG.BUCKET).download(path); if (error) throw error; return data; }
+}
+
+class DemoBackend {
+  constructor(){ this.demo = true; this.obj = new Map(); }
+  async session(){ return {user:{id:'demo', email:'demo@local'}}; }
+  async login(){ return this.session(); }
+  async logout(){}
+  async profil(){ return {nom:'Démo', role:'admin'}; }
+  async upsertVehicule(v){ const o = await IDB.get('demo_veh', v.id) || {created_at: nowIso(), checklist:null}; await IDB.put('demo_veh', {...o, ...v, updated_at: nowIso()}); }
+  async patchVehicule(id, p){ const o = await IDB.get('demo_veh', id); if (!o) throw new Error('Véhicule inconnu'); await IDB.put('demo_veh', {...o, ...p, updated_at: nowIso()}); }
+  async uploadPhoto(it){
+    const {path_source, path_thumb, row} = buildPhotoRow(it);
+    await IDB.put('demo_files', it.blob, path_source); await IDB.put('demo_files', it.thumb, path_thumb);
+    const ex = (await IDB.all('demo_img')).find(x => x.vehicule_id === row.vehicule_id && x.shot_code === row.shot_code);
+    // pas de serveur en démo : la photo « finale » est la photo corrigée par le téléphone
+    await IDB.put('demo_img', {...row, id: ex ? ex.id : uuid(), created_at: ex ? ex.created_at : nowIso(), updated_at: nowIso(),
+      path_final: path_source, path_thumb_final: path_thumb, traitement:'termine', plaque: row.need_plate ? 'demo' : 'non_concernee'});
+    await this.patchVehicule(row.vehicule_id, {});
+  }
+  async listVehicules(){ const vs = await IDB.all('demo_veh'), im = await IDB.all('demo_img');
+    return vs.map(v => ({...v, photo_images: im.filter(i => i.vehicule_id === v.id)})).sort((a,b) => (b.updated_at||'').localeCompare(a.updated_at||'')); }
+  async findByImmat(immat){ return (await IDB.all('demo_veh')).filter(v => v.immat === immat && v.statut !== 'valide'); }
+  async getVehicule(id){ const veh = await IDB.get('demo_veh', id); if (!veh) throw new Error('Véhicule introuvable');
+    const imgs = (await IDB.all('demo_img')).filter(i => i.vehicule_id === id).sort((a,b) => a.ordre - b.ordre); return {veh, imgs}; }
+  async updateImage(id, p){ const o = await IDB.get('demo_img', id); await IDB.put('demo_img', {...o, ...p, updated_at: nowIso()}); }
+  async urls(paths){ const out = {}; for (const p of paths){ if (!p) continue; if (!this.obj.has(p)){ const b = await IDB.get('demo_files', p); if (b) this.obj.set(p, URL.createObjectURL(b)); } if (this.obj.has(p)) out[p] = this.obj.get(p); } return out; }
+  async blob(path){ const b = await IDB.get('demo_files', path); if (!b) throw new Error('Fichier absent'); return b; }
+}
+let API;
+
+/* =========================== État global =========================== */
+const S = { user:null, profil:null, view:'home', sess:null, shotCode:null, defShot:null, inCam:false, reviewing:null, native:false,
+            vFilter:'a_valider', vSearch:'', vId:null, vVariant:'final', vData:null, lb:null, vTimer:null };
+const canVendeur = () => S.profil && (S.profil.role === 'vendeur' || S.profil.role === 'admin');
+
+/* =========================== File d'envoi (hors ligne) =========================== */
+const Queue = {
+  running:false, n:0, err:null,
+  async add(item){ await IDB.put('queue', item); await this.refresh(); this.run(); },
+  async refresh(){ this.n = await IDB.count('queue'); paintQueue(); },
+  async run(){
+    if (this.running) return; this.running = true;
+    try {
+      for (;;){
+        const it = await IDB.first('queue'); if (!it) break;
+        if (!API.demo && !navigator.onLine){ this.err = 'Hors ligne'; break; }
+        try {
+          if (it.type === 'veh') await API.upsertVehicule(it.data);
+          else if (it.type === 'veh_patch') await API.patchVehicule(it.id, it.patch);
+          else if (it.type === 'photo') await API.uploadPhoto(it);
+          await IDB.del('queue', it.seq); this.err = null;
+        } catch(e){ console.warn('Envoi en échec', e); this.err = (e && (e.message || e.error_description)) || String(e); it.tries = (it.tries||0) + 1; await IDB.put('queue', it); break; }
+        await this.refresh();
+      }
+    } finally { this.running = false; await this.refresh(); }
+  },
+};
+function paintQueue(){
+  $$('[data-q]').forEach(el => {
+    if (Queue.n === 0){ el.className = el.classList.contains('c-q') ? 'c-q' : 'qbadge'; el.textContent = '✓ Tout est envoyé'; }
+    else { el.className = (el.classList.contains('c-q') ? 'c-q ' : 'qbadge ') + (Queue.err && Queue.err !== 'Hors ligne' ? 'error' : 'pending');
+      el.textContent = `⇡ ${Queue.n} en attente d'envoi` + (Queue.err ? ` · ${Queue.err === 'Hors ligne' ? 'hors ligne' : 'erreur'}` : ''); el.title = Queue.err || ''; }
+  });
+}
+setInterval(() => Queue.run(), 20000);
+addEventListener('online', () => Queue.run());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) Queue.run(); });
+
+/* =========================== Capteurs (niveau) =========================== */
+const Sens = {
+  roll:0, pitch:0, ok:false, last:0, started:false,
+  async ask(){
+    this.start();                                   // on écoute toujours ; iPhone/iPad exigent en plus une autorisation
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+      try { const r = await Promise.race([DeviceOrientationEvent.requestPermission(), sleep(4000).then(() => 'timeout')]); return r === 'granted'; }
+      catch(e){ return false; } }
+    return true; },
+  start(){ if (this.started) return; this.started = true; addEventListener('deviceorientation', e => this.on(e)); },
+  on(e){
+    if (e.beta == null || e.gamma == null) return;
+    const b = e.beta * Math.PI/180, g = e.gamma * Math.PI/180;
+    // vecteur « haut » du monde exprimé dans le repère du téléphone
+    const ux = -Math.sin(g)*Math.cos(b), uy = Math.sin(b), uz = Math.cos(g)*Math.cos(b);
+    const ang = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+    let roll = Math.atan2(ux, uy)*180/Math.PI - ang; roll = ((roll % 360) + 540) % 360 - 180;
+    const pitch = Math.asin(Math.max(-1, Math.min(1, -uz)))*180/Math.PI;
+    if (!this.ok){ this.roll = roll; this.pitch = pitch; }
+    else { let d = roll - this.roll; d = ((d % 360) + 540) % 360 - 180; this.roll += d*0.3; this.pitch += (pitch - this.pitch)*0.3; }
+    this.ok = true; this.last = Date.now(); },
+  alive(){ return this.ok && Date.now() - this.last < 1500; },
+};
+
+/* =========================== Caméra =========================== */
+function zoomSteps(){ const c = Cam.zoomCaps; if (!c) return []; return [0.5, 1.1, 2, 3].filter(z => z >= c.min - 0.01 && z <= c.max + 0.01); }
+function paintZoom(){
+  const bar = $('#zoomBar'); if (!bar) return; const steps = zoomSteps();
+  bar.hidden = steps.length < 2;
+  bar.innerHTML = steps.map(z => `<button data-act="zoom" data-z="${z}" class="${Math.abs(Cam.zoom - z) < 0.05 ? 'on' : ''}">${String(z).replace('.', ',')}×</button>`).join('');
+}
+function applyZoom(shot){ if (!Cam.zoomCaps || Cam.manualZoom) return; Cam.setZoom(shot.z || 1.1); }
+const Cam = {
+  stream:null, video:null,
+  async start(video){
+    this.video = video;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Caméra non disponible dans ce navigateur');
+    const tries = [
+      {audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:4032}, height:{ideal:3024}, aspectRatio:{ideal:4/3}, zoom:true}},
+      {audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:4032}, height:{ideal:3024}, aspectRatio:{ideal:4/3}}},
+      {audio:false, video:{facingMode:{ideal:'environment'}}}];
+    let err; for (const c of tries){ try { this.stream = await navigator.mediaDevices.getUserMedia(c); break; } catch(e){ err = e; } }
+    if (!this.stream) throw err || new Error('Caméra refusée');
+    video.srcObject = this.stream; video.muted = true; video.setAttribute('playsinline', '');
+    await video.play().catch(() => {});
+    const tr = this.stream.getVideoTracks()[0];
+    try { await tr.applyConstraints({advanced:[{focusMode:'continuous'}]}); } catch(e){}
+    try { const caps = tr.getCapabilities ? tr.getCapabilities() : {}; this.zoomCaps = caps.zoom && caps.zoom.max > caps.zoom.min ? caps.zoom : null; } catch(e){ this.zoomCaps = null; }
+    this.zoom = 1; paintZoom();
+  },
+  zoomCaps:null, zoom:1, manualZoom:false,
+  async setZoom(z){
+    const c = this.zoomCaps; if (!c || !this.stream) return;
+    z = Math.min(c.max, Math.max(c.min, z));
+    try { await this.stream.getVideoTracks()[0].applyConstraints({advanced:[{zoom: z}]}); this.zoom = z; } catch(e){}
+    paintZoom();
+  },
+  stop(){ if (this.stream) this.stream.getTracks().forEach(t => t.stop()); this.stream = null; },
+  ready(){ return !!(this.stream && this.video && this.video.videoWidth > 0); },
+};
+let wakeLock = null;
+async function enterLandscape(){
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:'hide'}); } catch(e){}
+  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch(e){}
+  try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+}
+async function leaveLandscape(){
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch(e){}
+  try { if (document.fullscreenElement) await document.exitFullscreen(); } catch(e){}
+  try { if (wakeLock) { await wakeLock.release(); wakeLock = null; } } catch(e){}
+}
+
+/* =========================== Traitement image (téléphone) =========================== */
+/* Recadrage 4:3, redressement selon le niveau, correction d'exposition, contrôle qualité */
+async function processImage(src, sw, sh, roll, shot){
+  const R = 4/3; let cw = sw, ch = sh;
+  if (sw/sh > R) cw = sh*R; else ch = sw/R;
+  const cx = (sw - cw)/2, cy = (sh - ch)/2;
+  const W = Math.round(Math.min(CONFIG.OUT_W, cw)), H = Math.round(W*3/4);
+  const out = canvas(W, H), ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  const th = (Math.abs(roll) >= 0.7 && Math.abs(roll) <= 8) ? roll*Math.PI/180 : 0;
+  const z = Math.cos(Math.abs(th)) + Math.sin(Math.abs(th))*R;   // zoom pour masquer les coins après rotation
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.translate(W/2, H/2); ctx.rotate(-th); ctx.scale(z, z);
+  ctx.drawImage(src, cx, cy, cw, ch, -W/2, -H/2, W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // --- correction d'exposition douce (étirement d'histogramme + gamma)
+  const img = ctx.getImageData(0, 0, W, H), d = img.data, hist = new Uint32Array(256); let n = 0;
+  for (let i = 0; i < d.length; i += 28){ hist[(d[i]*77 + d[i+1]*150 + d[i+2]*29) >> 8]++; n++; }
+  const pct = p => { let acc = 0; const lim = n*p; for (let v = 0; v < 256; v++){ acc += hist[v]; if (acc >= lim) return v; } return 255; };
+  let luma0 = 0, clip0 = 0; for (let v = 0; v < 256; v++){ luma0 += hist[v]*v; if (v > 250) clip0 += hist[v]; } luma0 /= n; clip0 /= n;   // photo d'origine
+  const lo = pct(0.004), hi = pct(0.996), k = 0.7;
+  const a = lo*k, b = 255 - (255 - hi)*k, span = Math.max(40, b - a);
+  let mean = 0; for (let v = 0; v < 256; v++) mean += hist[v] * Math.min(255, Math.max(0, (v - a)*255/span)); mean /= n;
+  let gamma = 1; if (mean < 95 || mean > 165) gamma = Math.min(1.25, Math.max(0.8, Math.log(0.49)/Math.log(Math.max(0.02, Math.min(0.98, mean/255)))));
+  const lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++){ const s = Math.min(1, Math.max(0, (v - a)/span)); lut[v] = Math.round(255*Math.pow(s, gamma)); }   // gamma < 1 éclaircit, > 1 assombrit
+  if (lo > 3 || hi < 252 || gamma !== 1){ for (let i = 0; i < d.length; i += 4){ d[i] = lut[d[i]]; d[i+1] = lut[d[i+1]]; d[i+2] = lut[d[i+2]]; } ctx.putImageData(img, 0, 0); }
+  // --- vignette + contrôle qualité sur une version réduite
+  const tw = CONFIG.THUMB_W, thH = Math.round(tw*3/4), tc = canvas(tw, thH), tctx = tc.getContext('2d');
+  tctx.imageSmoothingQuality = 'high'; tctx.drawImage(out, 0, 0, tw, thH);
+  const q = analyse(tctx.getImageData(0, 0, tw, thH));
+  const warnings = [];
+  if (shot.cat !== 'defaut' && q.blur < CONFIG.BLUR_MIN) warnings.push('floue');
+  // exposition jugée sur la photo d'origine : une photo trop sombre éclaircie reste bruitée, mieux vaut la refaire
+  if (luma0 < CONFIG.LUMA_MIN) warnings.push('sombre');
+  if (luma0 > CONFIG.LUMA_MAX) warnings.push('claire');
+  if (clip0 > CONFIG.CLIP_MAX) warnings.push('reflets');
+  const blob = await toBlob(out, CONFIG.JPEG_Q), thumb = await toBlob(tc, 0.75);
+  out.width = out.height = 0;
+  return {blob, thumb, url: URL.createObjectURL(blob), qualite: {blur: Math.round(q.blur), luma: Math.round(luma0), luma_corrigee: Math.round(q.luma), clip: +clip0.toFixed(3), gamma: +gamma.toFixed(2), w: W, h: H, warnings}};
+}
+function analyse(id){
+  const {width:w, height:h, data:d} = id, g = new Float32Array(w*h); let sum = 0, clip = 0;
+  for (let i = 0, j = 0; i < d.length; i += 4, j++){ const y = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; g[j] = y; sum += y; if (y > 250) clip++; }
+  let s1 = 0, s2 = 0, m = 0;
+  for (let y = 1; y < h-1; y++) for (let x = 1; x < w-1; x++){ const k = y*w + x; const L = 4*g[k] - g[k-1] - g[k+1] - g[k-w] - g[k+w]; s1 += L; s2 += L*L; m++; }
+  const mean = s1/m;
+  return {blur: s2/m - mean*mean, luma: sum/(w*h), clip: clip/(w*h)};
+}
+
+/* =========================== Sessions de prise de vue =========================== */
+async function saveSess(){ S.sess.updated_at = nowIso(); await IDB.put('sessions', S.sess); }
+function shotDone(code){ const s = S.sess; return !!(s.shots[code] && s.shots[code].done && !s.refaire[code]); }
+function nextCode(after){
+  const s = S.sess;
+  const ref = SHOTS.find(x => s.refaire[x.code]); if (ref && ref.code !== after) return ref.code;
+  const pending = SHOTS.filter(x => !shotDone(x.code) && !s.na[x.code] && x.code !== after);
+  const idx = SHOTS.findIndex(x => x.code === after);
+  const nx = pending.find(x => SHOTS.indexOf(x) > idx) || pending[0];
+  return nx ? nx.code : null;
+}
+function missingReq(){ return reqShots().filter(x => !shotDone(x.code) && !S.sess.na[x.code]); }
+async function thumbUrl(code){
+  const b = await IDB.get('thumbs', `${S.sess.id}|${code}`);
+  if (b) return URL.createObjectURL(b);
+  return (S.sess.remoteThumbs || {})[code] || null;
+}
+
+/* =========================== Navigation =========================== */
+const app = $('#app');
+function go(view, opts={}){ S.view = view; Object.assign(S, opts); clearTimeout(S.vTimer); render(); scrollTo(0, 0); }
+function render(){
+  const v = S.view;
+  if (v === 'login') return renderLogin();
+  if (v === 'home') return renderHome();
+  if (v === 'new') return renderNew();
+  if (v === 'checklist') return renderChecklist();
+  if (v === 'finish') return renderFinish();
+  if (v === 'roadmap') return renderRoadmap();
+  if (v === 'import') return renderImport();
+  if (v === 'reprise') return renderReprise();
+  if (v === 'vlist') return renderVList();
+  if (v === 'vdetail') return renderVDetail();
+}
+const demoBanner = () => API.demo ? `<div class="demo"><b>Mode démo</b> : les photos restent sur cet appareil, sans envoi ni traitement serveur (plaque, fond studio). Renseigne Supabase dans CONFIG pour passer en réel.</div>` : '';
+function topBar(title, back){
+  return `<header class="top">${back ? `<button class="ib" data-act="go" data-view="${back}">←</button>` : ''}<h1>${title}</h1><span class="qbadge" data-q></span>
+    ${canVendeur() && S.view !== 'vlist' && S.view !== 'vdetail' ? `<button class="ib" data-act="go" data-view="vlist">Vendeurs</button>` : ''}
+    ${canVendeur() && (S.view === 'vlist') ? `<button class="ib" data-act="go" data-view="home">Prépa</button>` : ''}</header>`;
+}
+
+/* ---------- Connexion ---------- */
+function renderLogin(){
+  app.innerHTML = `<div class="login"><div class="logo">📷</div><h1>NBA Photo VO</h1><p class="mut" style="text-align:center">Photos des véhicules d'occasion</p>
+    <form class="card" data-form="login"><label class="f">Identifiant</label><input name="ident" autocomplete="username" autocapitalize="none" required>
+    <label class="f">Mot de passe</label><input name="pwd" type="password" autocomplete="current-password" required>
+    <p class="err-t" id="loginErr"></p><button class="btn big acc" type="submit">Se connecter</button></form></div>`;
+}
+
+/* ---------- Accueil préparateur ---------- */
+async function renderHome(){
+  app.innerHTML = `${topBar('📷 Photos VO')}<div class="wrap narrow">${demoBanner()}
+    <button class="btn big acc" data-act="newVeh">📷 Nouveau véhicule</button>
+    <h2>À reprendre (demandé par les vendeurs)</h2><div class="list" id="hRef"><p class="mut small">Chargement…</p></div>
+    <h2>En cours sur ce téléphone</h2><div class="list" id="hLoc"></div>
+    <p class="mut small" style="margin-top:28px">Connecté : <b>${esc(S.profil.nom)}</b>${API.demo ? '' : ` · <a data-act="logout">Se déconnecter</a>`}</p></div>`;
+  paintQueue();
+  const loc = (await IDB.all('sessions')).filter(s => s.statut === 'en_cours').sort((a,b) => (b.updated_at||'').localeCompare(a.updated_at||''));
+  const hl = $('#hLoc'); if (!hl) return;
+  hl.innerHTML = loc.length ? '' : `<p class="mut small">Aucun véhicule en cours.</p>`;
+  for (const s of loc){
+    const done = reqShots().filter(x => s.shots[x.code] && s.shots[x.code].done || s.na[x.code]).length;
+    const tb = await IDB.get('thumbs', `${s.id}|ext_34avg`);
+    hl.insertAdjacentHTML('beforeend', `<div class="item" data-act="resumeLocal" data-id="${s.id}"><div class="th" style="${tb ? `background-image:url(${URL.createObjectURL(tb)})` : ''}"></div>
+      <div class="meta"><div class="immat">${esc(s.immat)}</div><div class="mut small">${esc(s.marque_modele || '')}</div><div class="small">${done}/${reqShots().length} photos obligatoires</div></div>
+      <button class="btn sm ghost" data-act="dropLocal" data-id="${s.id}">✕</button></div>`);
+  }
+  const hr = $('#hRef');
+  try {
+    const vs = (await API.listVehicules()).filter(v => v.statut === 'a_refaire');
+    if (!$('#hRef')) return;
+    hr.innerHTML = vs.length ? '' : `<p class="mut small">Rien à reprendre 👍</p>`;
+    const urls = await API.urls(vs.map(v => thumbOf(v)));
+    vs.forEach(v => { const n = (v.photo_images||[]).filter(i => i.validation === 'refaire').length;
+      hr.insertAdjacentHTML('beforeend', `<div class="item" data-act="resumeRemote" data-id="${v.id}"><div class="th" style="${urls[thumbOf(v)] ? `background-image:url('${urls[thumbOf(v)]}')` : ''}"></div>
+      <div class="meta"><div class="immat">${esc(v.immat)}</div><div class="mut small">${esc(v.marque_modele || '')}</div><div><span class="badge err">${n} photo${n>1?'s':''} à refaire</span></div></div></div>`); });
+  } catch(e){ hr.innerHTML = `<p class="mut small">Hors ligne : liste indisponible.</p>`; }
+}
+const thumbOf = v => { const i = (v.photo_images||[]).find(x => x.shot_code === 'ext_34avg') || (v.photo_images||[]).slice().sort((a,b) => a.ordre - b.ordre)[0]; return i ? i.path_thumb : null; };
+
+/* ---------- Nouveau véhicule ---------- */
+function renderNew(){
+  app.innerHTML = `${topBar('Nouveau véhicule', 'home')}<div class="wrap narrow"><form class="card" data-form="newveh">
+    <label class="f">Immatriculation *</label><input name="immat" class="immat" placeholder="AB-123-CD" required maxlength="12" autocomplete="off" autocapitalize="characters" style="font-size:22px">
+    <label class="f">Marque et modèle</label><input name="mm" placeholder="Peugeot 3008 1.5 BlueHDi" autocomplete="off">
+    <div class="row"><div class="grow"><label class="f">Couleur</label><input name="couleur" placeholder="Gris platinium" autocomplete="off"></div>
+    <div class="grow"><label class="f">Réf. stock Spider-VO</label><input name="ref" placeholder="facultatif" autocomplete="off"></div></div>
+    <div style="height:18px"></div><button class="btn big acc" type="submit">Continuer</button></form></div>`;
+  paintQueue(); setTimeout(() => { const i = $('[name=immat]'); if (i) i.focus(); }, 50);
+}
+async function createVehicle(f){
+  const immat = normImmat(f.immat.value);
+  if (immat.length < 4 || immat.length > 10) return toast('Immatriculation invalide (ex. AB-123-CD)', 'err');
+  try { const ex = await API.findByImmat(immat);
+    if (ex && ex.length){ const v = ex[0];
+      const r = await modal({title:'Véhicule déjà commencé', html:`<p><b class="immat">${esc(v.immat)}</b> existe déjà (${esc((STATUT[v.statut]||[v.statut])[0])}, par ${esc(v.prepare_par_nom || '?')}).</p><p>Le reprendre plutôt que de recommencer ?</p>`, ok:'Reprendre', cancel:'Nouveau quand même'});
+      if (r) return resumeRemote(v.id); } } catch(e){ /* hors ligne : on continue */ }
+  const id = uuid(); S.imp = [];
+  S.sess = {id, immat, marque_modele: f.mm.value.trim(), couleur: f.couleur.value.trim(), ref_stock: f.ref.value.trim(),
+            checks:{}, na:{}, shots:{}, defauts:[], refaire:{}, remoteThumbs:{}, statut:'en_cours', created_at: nowIso()};
+  await saveSess();
+  await Queue.add({type:'veh', data:{id, immat, marque_modele: S.sess.marque_modele || null, couleur: S.sess.couleur || null, ref_stock: S.sess.ref_stock || null,
+                   statut:'en_cours', nb_requises: reqShots().length, prepare_par_nom: S.profil.nom}});
+  go('checklist');
+}
+
+/* ---------- Check-list ---------- */
+function renderChecklist(){
+  const s = S.sess;
+  app.innerHTML = `${topBar(`<span class="immat">${esc(s.immat)}</span> · avant les photos`, 'home')}<div class="wrap narrow">
+    <div class="card"><p style="margin-top:0"><b>Vérifie ces points avant de commencer.</b> Ils font la différence sur les annonces.</p>
+    ${CHECKLIST.map((c,i) => `<label class="chk"><input type="checkbox" data-chk="${i}" ${s.checks[i] ? 'checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div>
+    <button class="btn big acc" data-act="goRoadmap" id="goRoad" ${CHECKLIST.every((c,i) => s.checks[i]) ? '' : 'disabled'}>🍏 Avec l'appareil photo de l'iPhone</button>
+    <p class="mut small" style="text-align:center;margin:6px 0 16px">Recommandé : mode Portrait et zooms ×0,5 / ×2 / ×3. Tu suis la feuille de route, puis tu importes la série.</p>
+    <button class="btn big ghost" data-act="startCam" id="goCam" ${CHECKLIST.every((c,i) => s.checks[i]) ? '' : 'disabled'}>📷 Photos guidées dans l'app</button>
+    <p class="mut small" style="text-align:center">Repères et niveau à l'écran. Zoom automatique sur Android ; sur iPhone, le zoom n'est pas disponible dans ce mode.</p></div>`;
+  paintQueue();
+}
+
+/* ---------- Mode iPhone : feuille de route ---------- */
+const zoomTxt = z => '×' + String(z).replace('.', ',');
+function renderRoadmap(){
+  const s = S.sess, road = s.road || {};
+  const groups = Object.keys(POS).map(k => ({k, items: SHOTS.filter(x => x.pos === k)})).filter(g => g.items.length);
+  app.innerHTML = `${topBar(`<span class="immat">${esc(s.immat)}</span> · feuille de route`, 'checklist')}<div class="wrap narrow">
+    <div class="card"><b>Règles de prise de vue</b><ul style="margin:8px 0 0;padding-left:20px;line-height:1.5">
+      <li>Toutes les photos en <b>paysage</b>. Extérieur en <b>mode Portrait</b>.</li>
+      <li>Zoom <b>×2 minimum</b> dehors (×3 si tu as le recul). <b>Jamais ×1</b>, même dedans : au moins ×1,1. Le ×0,5 seulement pour le grand angle.</li>
+      <li>Une seule fois sur l'iPhone : Réglages › Appareil photo › activer <b>Grille</b> et <b>Niveau</b>.</li>
+      <li>Prends les photos <b>dans l'ordre ci-dessous</b> : c'est l'ordre de l'annonce. Tout ce qui est « si équipé » doit être pris s'il existe : aucune option ne doit passer à la trappe.</li></ul></div>
+    ${groups.map(g => `<h2>${esc(POS[g.k])}</h2><div class="card" style="padding:4px 12px">
+      ${g.k === 'avd' ? `<div style="padding:10px 4px;border-bottom:1px solid var(--line)"><b>Avant l'intérieur :</b><div class="small mut">${CHECKLIST_INT.map(esc).join(' · ')}</div></div>` : ''}
+      ${g.items.map(x => `<label class="chk"><input type="checkbox" data-road="${x.code}" ${road[x.code] ? 'checked' : ''}><span style="flex:1"><b>${esc(x.label)}</b>${x.req ? '' : ' <span class="badge">si équipé</span>'} <span class="badge info">${zoomTxt(x.z || 1.1)}</span><br><span class="small mut">${esc(x.hint || '')}</span></span></label>`).join('')}
+      ${g.k === 'cond' ? `<div class="small mut" style="padding:10px 4px">+ tous les menus utiles de l'écran, toujours du même point de vue (coude sur l'accoudoir).</div>` : ''}</div>`).join('')}
+    <div style="position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));margin-top:18px">
+      <label class="btn big acc" style="cursor:pointer">📥 Importer les photos de la série<input type="file" id="impInput" accept="image/*" multiple hidden></label></div>
+    <p class="mut small" style="text-align:center">Sélectionne toutes les photos de ce véhicule dans la photothèque. Elles sont remises dans l'ordre de prise de vue.</p></div>`;
+  paintQueue();
+}
+
+/* ---------- Mode iPhone : import et vérification ---------- */
+async function exifDate(file){
+  try {
+    const buf = await file.slice(0, 256 * 1024).arrayBuffer(), v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return null;
+    let off = 2;
+    while (off + 10 < v.byteLength){
+      const mk = v.getUint16(off), len = v.getUint16(off + 2);
+      if (mk === 0xFFE1 && v.getUint32(off + 4) === 0x45786966){
+        const t = off + 10, le = v.getUint16(t) === 0x4949;
+        const g16 = o => v.getUint16(t + o, le), g32 = o => v.getUint32(t + o, le);
+        const ifd = o => { const n = g16(o), out = {}; for (let i = 0; i < n; i++){ const e = o + 2 + i*12; out[g16(e)] = {count: g32(e + 4), val: e + 8}; } return out; };
+        const str = en => { const p = en.count > 4 ? g32(en.val) : en.val; let r = ''; for (let i = 0; i < en.count - 1; i++) r += String.fromCharCode(v.getUint8(t + p + i)); return r; };
+        const i0 = ifd(g32(4)); let dt = null, sub = '';
+        if (i0[0x8769]){ const ex = ifd(g32(i0[0x8769].val)); if (ex[0x9003]) dt = str(ex[0x9003]); if (ex[0x9291]) sub = str(ex[0x9291]).trim(); }
+        if (!dt && i0[0x0132]) dt = str(i0[0x0132]);
+        const m = dt && dt.match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+        return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + (sub ? parseFloat('0.' + sub) * 1000 : 0) : null;
+      }
+      if ((mk & 0xFF00) !== 0xFF00 || len < 2) break;
+      off += 2 + len;
+    }
+  } catch(e){}
+  return null;
+}
+function loadImg(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { res({img: i, url: u}); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('format non lu')); }; i.src = u; }); }
+async function importFiles(files){
+  if (!files.length) return;
+  S.imp = S.imp || [];
+  if (S.view !== 'import') go('import');
+  const box = $('#impProg'); let k = 0;
+  const metas = await Promise.all(files.map(async (f, i) => ({f, i, d: await exifDate(f)})));
+  for (const m of metas){
+    k++; if (box) box.textContent = `Préparation ${k}/${metas.length}…`;
+    try {
+      const {img, url} = await loadImg(m.f);
+      const res = await processImage(img, img.naturalWidth, img.naturalHeight, 0, {cat:'serie'});
+      if (img.naturalHeight > img.naturalWidth) res.qualite.warnings.unshift('verticale');
+      Object.assign(res.qualite, {src: `${img.naturalWidth}x${img.naturalHeight}`, mode: 'import', fichier: m.f.name});
+      URL.revokeObjectURL(url);
+      S.imp.push({id: uuid(), date: m.d, sel: Date.now() + m.i, res});
+    } catch(e){ toast(`${m.f.name} : ${e.message}`, 'err'); }
+  }
+  // ordre de prise de vue (date EXIF) ; à défaut, ordre de sélection
+  if (S.imp.every(x => x.date != null)) S.imp.sort((a, b) => a.date - b.date);
+  renderImport();
+}
+function renderImport(){
+  const s = S.sess, L = S.imp || [], nw = L.filter(x => x.res.qualite.warnings.length).length;
+  app.innerHTML = `${topBar(`<span class="immat">${esc(s.immat)}</span> · vérification`, 'roadmap')}<div class="wrap">
+    <div class="card"><div class="row"><div class="grow"><b>${L.length} photo${L.length > 1 ? 's' : ''}</b> dans l'ordre de l'annonce${nw ? ` · <span style="color:var(--warn);font-weight:650">${nw} à vérifier</span>` : ''}
+      <div class="small mut">Supprime les ratées et les doublons, remets dans l'ordre si besoin. La 1ʳᵉ photo sera la photo principale.</div></div>
+      <label class="btn ghost sm" style="cursor:pointer">＋ Ajouter des photos<input type="file" id="impInput" accept="image/*" multiple hidden></label></div>
+      <div id="impProg" class="small mut" style="margin-top:8px"></div></div>
+    <div class="tiles">${L.map((x, k) => `<div class="tile"><div class="img" style="background-image:url('${x.res.url}');cursor:default"><span class="n">${pad(k + 1)}</span></div>
+      <div class="body"><div class="bdg">${x.res.qualite.warnings.map(w => `<span class="badge warn">${esc(WARN_LABEL[w] || w)}</span>`).join('') || '<span class="badge ok">OK</span>'}</div>
+      <div class="acts"><button data-act="impMove" data-k="${k}" data-d="-1" ${k ? '' : 'disabled'}>↑</button><button data-act="impMove" data-k="${k}" data-d="1" ${k < L.length - 1 ? '' : 'disabled'}>↓</button><button data-act="impDel" data-k="${k}">✕</button></div></div></div>`).join('')}</div>
+    <div style="height:16px"></div><label class="f">Commentaire pour les vendeurs</label><textarea id="finCom" rows="2" placeholder="Ex. : pneus AR à 3 mm…">${esc(s.commentaire || '')}</textarea>
+    <div style="height:12px"></div><button class="btn big ok" data-act="impSend" ${L.length ? '' : 'disabled'}>✓ Envoyer les ${L.length} photos aux vendeurs</button></div>`;
+  paintQueue();
+}
+
+/* ---------- Mode iPhone : photos à refaire ---------- */
+function renderReprise(){
+  const s = S.sess, R = S.rep || [], left = R.filter(x => !x.done).length;
+  app.innerHTML = `${topBar(`<span class="immat">${esc(s.immat)}</span> · à refaire`, 'home')}<div class="wrap narrow">
+    <p class="mut">Refais ces photos avec l'appareil photo de l'iPhone, puis remplace-les une par une.</p>
+    <div class="list">${R.map(x => `<div class="item" style="cursor:default"><div class="th" style="${x.thumb ? `background-image:url('${x.thumb}')` : ''}"></div>
+      <div class="meta"><div><b>${pad(x.ordre)} · ${esc(x.label)}</b></div><div class="small" style="color:var(--err)">${esc(x.note || 'demandé par le vendeur')}</div></div>
+      ${x.done ? '<span class="badge ok">Remplacée</span>' : `<label class="btn sm" style="cursor:pointer">Remplacer<input type="file" accept="image/*" data-rep="${esc(x.code)}" hidden></label>`}</div>`).join('')}</div>
+    <div style="height:12px"></div><button class="btn big ok" data-act="repSend" ${left ? 'disabled' : ''}>✓ Renvoyer aux vendeurs</button></div>`;
+  paintQueue();
+}
+async function replaceShot(code, file){
+  const x = (S.rep || []).find(r => r.code === code); if (!x || !file) return;
+  try {
+    const {img, url} = await loadImg(file);
+    const res = await processImage(img, img.naturalWidth, img.naturalHeight, 0, {cat:'serie'});
+    if (img.naturalHeight > img.naturalWidth) res.qualite.warnings.unshift('verticale');
+    URL.revokeObjectURL(url);
+    await Queue.add({type:'photo', vehiculeId: S.sess.id, ts: Date.now(), par: S.profil.nom, blob: res.blob, thumb: res.thumb, qualite: res.qualite,
+      shot: {code: x.code, label: x.label, ordre: x.ordre, cat: 'serie', req: false, plate: true, studio: false}});
+    x.done = true; x.thumb = res.url;
+    if (res.qualite.warnings.length) toast('Photo remplacée, mais : ' + res.qualite.warnings.map(w => WARN_LABEL[w] || w).join(', '), 'err');
+    renderReprise();
+  } catch(e){ toast('Photo illisible : ' + e.message, 'err'); }
+}
+
+/* ---------- Fin de séance ---------- */
+async function renderFinish(){
+  const s = S.sess, miss = missingReq();
+  const alerts = Object.entries(s.shots).filter(([c,v]) => v.done && v.warnings && v.warnings.length);
+  const opt = SHOTS.filter(x => !x.req && shotDone(x.code)).length;
+  app.innerHTML = `${topBar(`<span class="immat">${esc(s.immat)}</span> · récapitulatif`, 'home')}<div class="wrap narrow">
+    <div class="card"><div class="row"><div class="grow"><div class="immat" style="font-size:22px">${esc(s.immat)}</div><div class="mut">${esc(s.marque_modele || '')}</div></div></div>
+    <div style="margin:14px 0 6px;font-weight:650">${reqShots().length - miss.length}/${reqShots().length} photos obligatoires · ${opt} facultative${opt>1?'s':''} · ${s.defauts.filter(d => d.cat === 'equipement').length} équipement(s) · ${s.defauts.filter(d => d.cat !== 'equipement').length} défaut(s)</div>
+    <div class="progress"><i style="width:${Math.round(100*(reqShots().length - miss.length)/reqShots().length)}%"></i></div></div>
+    ${miss.length ? `<div class="card"><b style="color:var(--err)">Il manque ${miss.length} photo${miss.length>1?'s':''} :</b>
+      ${miss.map(x => `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(x.label)}</span><button class="btn sm" data-act="camAt" data-code="${x.code}">Prendre</button></div>`).join('')}</div>` : ''}
+    ${Object.keys(s.na).filter(c => (shotByCode(c) || {}).req).length ? `<div class="card"><b>Déclarées impossibles :</b>${Object.entries(s.na).filter(([c]) => (shotByCode(c) || {}).req).map(([c, r]) => `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc((shotByCode(c) || {label: c}).label)} · <span class="small mut">${esc(r)}</span></span><button class="btn sm ghost" data-act="camAt" data-code="${c}">Prendre</button></div>`).join('')}</div>` : ''}
+    ${alerts.length ? `<div class="card"><b style="color:var(--warn)">À vérifier :</b>${alerts.map(([c,v]) => `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc((shotByCode(c)||{label:c}).label)} · <span class="small mut">${v.warnings.map(w => WARN_LABEL[w] || w).join(', ')}</span></span><button class="btn sm ghost" data-act="camAt" data-code="${c}">Refaire</button></div>`).join('')}</div>` : ''}
+    <div class="card"><label class="f" style="margin-top:0">Commentaire pour les vendeurs</label><textarea id="finCom" rows="3" placeholder="Ex. : rayure sur le bas de caisse non photographiable, pneus AR à changer…">${esc(s.commentaire || '')}</textarea></div>
+    <button class="btn big ok" data-act="sendVeh" ${miss.length ? 'disabled' : ''}>✓ Envoyer aux vendeurs</button>
+    <div style="height:10px"></div><button class="btn big ghost" data-act="camAt" data-code="">↩ Retour aux photos</button></div>`;
+  paintQueue();
+}
+
+/* =========================== Écran de prise de vue =========================== */
+function curShot(){ return S.defShot || shotByCode(S.shotCode); }
+async function startCapture(code){
+  await Sens.ask();
+  await enterLandscape();
+  S.inCam = true; S.reviewing = null; S.defShot = null; Cam.manualZoom = false;
+  S.shotCode = code || nextCode(null) || SHOTS[0].code;
+  let cam = $('#cam'); if (cam) cam.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div id="cam">
+    <div class="c-left"><div class="c-prog" id="cProg"></div><div class="c-pos" id="cPos"></div><div class="c-label" id="cLabel"></div><div class="c-hint" id="cHint"></div><div class="c-map" id="cMap"></div>
+      <div class="c-lbtns"><button data-act="grid">☰ Liste</button><button data-act="quitCam">✕ Quitter</button></div></div>
+    <div class="vf" id="vf"><video id="vid" playsinline muted autoplay></video><img id="revImg" alt="" hidden><svg id="guide" viewBox="0 0 400 300"></svg>
+      <div class="level" id="level" hidden></div><div class="vf-chips" id="vfChips"></div><div class="flash" id="flash"></div>
+      <div class="native-msg" id="nativeMsg" hidden><p><b>Caméra intégrée indisponible.</b><br>Utilise l'appareil photo du téléphone.</p><button class="btn acc" data-act="nativeShot">📱 Prendre la photo</button></div></div>
+    <div class="c-right"><div id="shootBox"><button class="shutter" id="shutter" data-act="shoot" aria-label="Prendre la photo"><span></span></button><div class="c-state" id="cState"></div>
+        <button class="sm" data-act="nativeShot">📱 Appareil du tél.</button><button class="sm" data-act="addEquip">＋ Équipement</button><button class="sm" data-act="addDefaut">＋ Défaut</button><div class="zoombar" id="zoomBar" hidden></div><button class="sm" data-act="naShot" id="naBtn">Pas possible</button><button class="sm" data-act="askSens" id="sensBtn" hidden>Activer le niveau</button></div>
+      <div id="revBox" hidden><div id="revWarn"></div><button class="btn ok" data-act="keep" id="keepBtn">✓ Garder</button><button class="btn ghost" data-act="retake">↺ Reprendre</button></div>
+      <div class="c-q" data-q></div></div>
+    <div class="rotate"><div>📱</div><p><b>Tourne le téléphone à l'horizontale</b></p><p class="small" style="color:#94a3b8">Toutes les photos se font en paysage.</p></div>
+    <div class="grid-ov" id="gridOv" hidden></div>
+    <input type="file" accept="image/*" capture="environment" id="nativeInput" hidden></div>`);
+  cam = $('#cam');
+  $('#nativeInput').addEventListener('change', onNativeFile);
+  layoutCam(); updateShotUI(); paintQueue();
+  try { await Cam.start($('#vid')); S.native = false; }
+  catch(e){ console.warn(e); S.native = true; $('#nativeMsg').hidden = false; $('#shutter').hidden = true; }
+  requestAnimationFrame(camTick);
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  setTimeout(() => { const b = $('#sensBtn'); if (b && isIOS && !Sens.alive()) b.hidden = false; }, 2000);
+}
+function layoutCam(){
+  const vf = $('#vf'); if (!vf) return;
+  const W = innerWidth, H = innerHeight, left = Math.min(200, Math.max(140, W*0.22)), right = Math.min(132, Math.max(104, W*0.15));
+  let vh = H - 8, vw = vh*4/3; if (vw > W - left - right){ vw = W - left - right; vh = vw*3/4; }
+  vf.style.width = Math.max(120, vw) + 'px'; vf.style.height = Math.max(90, vh) + 'px'; $('.c-right').style.width = right + 'px';
+}
+addEventListener('resize', layoutCam);
+addEventListener('orientationchange', () => setTimeout(layoutCam, 350));
+
+function guideSVG(shot){
+  const g = shot.guide || {t:'int'}; let s = '';
+  if (isExt(shot)){
+    s += `<line x1="22" y1="34" x2="22" y2="268" class="frame"/><line x1="378" y1="34" x2="378" y2="268" class="frame"/><line x1="8" y1="247" x2="392" y2="247" class="ground"/>
+      <text x="200" y="262" text-anchor="middle">ROUES SUR LA LIGNE</text>`;
+    if (g.t === 'profil'){
+      const body = `<path class="sil" d="M30 224 L30 194 Q31 176 46 170 L100 142 Q112 135 130 134 L232 134 Q246 135 254 140 L300 170 L350 178 Q368 182 370 196 L370 224 L344 224 A34 34 0 0 0 276 224 L126 224 A34 34 0 0 0 58 224 Z"/>
+        <path class="sil2" d="M106 168 L132 141 L228 141 L246 147 L280 168 Z"/><circle class="sil" cx="310" cy="220" r="26"/><circle class="sil" cx="92" cy="220" r="26"/>`;
+      s += g.front === 'l' ? `<g transform="translate(400 0) scale(-1 1)">${body}</g>` : body;
+      s += `<text x="200" y="40" text-anchor="middle">LA VOITURE TOUCHE LES DEUX TRAITS</text>`;
+    } else if (g.t === 'av' || g.t === 'ar'){
+      s += `<line x1="200" y1="44" x2="200" y2="244" class="center"/>
+        <path class="sil" d="M92 236 L92 198 Q94 182 110 177 L134 140 Q140 129 160 127 L240 127 Q260 129 266 140 L290 177 Q306 182 308 198 L308 236 Z"/>
+        <path class="sil2" d="${g.t === 'av' ? 'M142 172 L158 139 L242 139 L258 172 Z' : 'M148 168 L161 141 L239 141 L252 168 Z'}"/>
+        <rect class="sil" x="96" y="230" width="34" height="17" rx="5"/><rect class="sil" x="270" y="230" width="34" height="17" rx="5"/>
+        <path class="sil" d="M92 170 L76 166 L76 178 L92 181 Z"/><path class="sil" d="M308 170 L324 166 L324 178 L308 181 Z"/>
+        <rect class="plate" x="172" y="${g.t === 'av' ? 206 : 196}" width="56" height="14" rx="2"/>
+        <text x="200" y="40" text-anchor="middle">BIEN AU CENTRE · VOITURE ENTIÈRE</text>`;
+    } else if (g.t === '34'){
+      const c = g.corner;
+      s += `<line x1="${c}" y1="70" x2="${c}" y2="247" class="corner"/>
+        <text x="${(22 + c)/2}" y="150" text-anchor="middle" class="zone">${esc(g.l)}</text><text x="${(c + 378)/2}" y="150" text-anchor="middle" class="zone">${esc(g.r)}</text>
+        <text x="${c}" y="64" text-anchor="middle">ANGLE DE LA VOITURE ICI</text><text x="200" y="40" text-anchor="middle">LA VOITURE TOUCHE LES DEUX TRAITS</text>`;
+    }
+  } else if (g.t === 'jante'){
+    s += `<circle cx="200" cy="150" r="118" class="frame"/><circle cx="200" cy="150" r="70" class="third"/><line x1="200" y1="132" x2="200" y2="168" class="third"/><line x1="182" y1="150" x2="218" y2="150" class="third"/>
+      <text x="200" y="22" text-anchor="middle">PNEU ENTIER DANS LE CERCLE · LOGO À L'HORIZONTALE</text>`;
+  } else if (g.t === 'compteur'){
+    s += `<rect x="96" y="72" width="208" height="150" rx="18" class="frame"/><text x="200" y="64" text-anchor="middle">COMPTEUR DANS LE CADRE · KILOMÉTRAGE LISIBLE</text>`;
+  } else if (shot.cat === 'defaut'){
+    s += `<circle cx="200" cy="150" r="46" class="frame"/><line x1="200" y1="128" x2="200" y2="172" class="third"/><line x1="178" y1="150" x2="222" y2="150" class="third"/><text x="200" y="90" text-anchor="middle">DÉFAUT AU CENTRE, BIEN NET</text>`;
+  } else {
+    s += `<line x1="133.3" y1="0" x2="133.3" y2="300" class="third"/><line x1="266.7" y1="0" x2="266.7" y2="300" class="third"/><line x1="0" y1="100" x2="400" y2="100" class="third"/><line x1="0" y1="200" x2="400" y2="200" class="third"/>`;
+  }
+  return s;
+}
+function miniMap(angle){
+  const a = angle*Math.PI/180, px = 60 + 46*Math.sin(a), py = 62 - 46*Math.cos(a);
+  return `<svg viewBox="0 0 120 124"><rect x="45" y="30" width="30" height="64" rx="10" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>
+    <path d="M49 46 Q60 40 71 46 L69 53 Q60 49 51 53 Z" fill="#94a3b8"/><text x="60" y="40" text-anchor="middle" font-size="7" font-weight="700" fill="#e2e8f0">AV</text>
+    <line x1="${px}" y1="${py}" x2="60" y2="62" stroke="#f26b1d" stroke-width="1.5" stroke-dasharray="3 3"/>
+    <circle cx="${px}" cy="${py}" r="7" fill="#f26b1d" stroke="#fff" stroke-width="1.5"/><text x="${px}" y="${py+2.5}" text-anchor="middle" font-size="6.5" font-weight="800" fill="#fff">TOI</text></svg>`;
+}
+function updateShotUI(){
+  const s = S.sess, shot = curShot(); if (!shot) return;
+  const done = reqShots().filter(x => shotDone(x.code) || s.na[x.code]).length;
+  const idx = SHOTS.findIndex(x => x.code === shot.code);
+  $('#cProg').textContent = shot.cat === 'defaut' ? `Défaut n°${s.defauts.filter(d => d.cat !== 'equipement').length + 1}` : shot.cat === 'equipement' ? `Équipement n°${s.defauts.filter(d => d.cat === 'equipement').length + 1}` : `Photo ${idx + 1}/${SHOTS.length} · ${done}/${reqShots().length} obligatoires faites`;
+  $('#cLabel').textContent = shot.label + (shot.req === false && !isExtra(shot) ? ' (si équipé)' : '');
+  $('#cPos').textContent = shot.pos ? POS[shot.pos] : '';
+  $('#cHint').textContent = shot.hint || '';
+  $('#cMap').innerHTML = isExt(shot) ? miniMap(shot.angle) : '';
+  $('#guide').innerHTML = guideSVG(shot);
+  const chips = []; if (s.refaire[shot.code]) chips.push(`<span class="red">À refaire : ${esc(s.refaire[shot.code] || 'demandé par le vendeur')}</span>`);
+  if (shotDone(shot.code)) chips.push(`<span>Déjà prise · tu peux la remplacer</span>`);
+  if (shot.z) chips.push(`<span>Zoom conseillé ×${String(shot.z).replace('.', ',')}</span>`);
+  $('#vfChips').innerHTML = chips.join('');
+  const na = $('#naBtn'); na.hidden = (isExt(shot) && shot.req) || isExtra(shot); na.textContent = shot.req ? 'Pas possible' : 'Passer';
+  applyZoom(shot);
+  if (shot.cat === 'interieur' && !s.intChecked) askIntChecklist();
+}
+let intOpen = false;
+async function askIntChecklist(){
+  if (intOpen) return; intOpen = true;
+  const html = `<p style="margin-top:0">Avant les photos intérieures, vérifie :</p>${CHECKLIST_INT.map((c,i) => `<label class="chk"><input type="checkbox" data-ichk="${i}"><span>${esc(c)}</span></label>`).join('')}`;
+  const m = modal({title:'Intérieur : avant de commencer', html, ok:'C’est fait', cancel:null});
+  setTimeout(() => { const box = document.querySelector('.modal'); if (!box) return; const ok = box.querySelector('[data-r="1"]'); ok.disabled = true;
+    box.addEventListener('change', () => { ok.disabled = !$$('[data-ichk]', box).every(x => x.checked); }); }, 30);
+  await m; S.sess.intChecked = true; await saveSess(); intOpen = false;
+}
+function maxTilt(shot){ return isExt(shot) ? CONFIG.TILT_MAX_EXT : (isExtra(shot) ? 99 : CONFIG.TILT_MAX_INT); }
+let lastState = '';
+function camTick(){
+  if (!S.inCam || !$('#cam')) return;
+  const shot = curShot(), alive = Sens.alive(), lv = $('#level');
+  let state = 'ok', txt = '✓ Prêt';
+  if (S.native){ state = 'ok'; txt = 'Appareil du téléphone'; }
+  else if (!Cam.ready()){ state = 'warn'; txt = 'Caméra…'; }
+  if (alive && !S.reviewing && shot && !isExtra(shot)){
+    lv.hidden = false; lv.style.transform = `translate(-50%,-50%) rotate(${Sens.roll.toFixed(1)}deg)`;
+    const ok = Math.abs(Sens.roll) <= maxTilt(shot); lv.classList.toggle('ok', ok);
+    if (!S.native && Cam.ready()){
+      if (!ok){ state = 'bad'; txt = `Redresse le téléphone (${Math.abs(Sens.roll).toFixed(0)}°)`; }
+      else if (isExt(shot) && Sens.pitch < CONFIG.PITCH_MIN_EXT){ state = 'warn'; txt = 'Baisse-toi : téléphone à hauteur des phares'; }
+      else if (isExt(shot) && Sens.pitch > CONFIG.PITCH_MAX_EXT){ state = 'warn'; txt = 'Vise moins haut'; }
+    }
+  } else lv.hidden = true;
+  const key = state + txt;
+  if (key !== lastState){ lastState = key; const el = $('#cState'); el.className = 'c-state ' + state; el.textContent = txt; $('#shutter').classList.toggle('blocked', state === 'bad'); }
+  requestAnimationFrame(camTick);
+}
+function shutterAllowed(shot){ if (S.native || !Sens.alive()) return true; return Math.abs(Sens.roll) <= maxTilt(shot); }
+let busy = false;
+async function shoot(){
+  if (busy || S.reviewing) return;
+  const shot = curShot();
+  if (!Cam.ready()) return toast('Caméra pas encore prête');
+  if (!shutterAllowed(shot)){ if (navigator.vibrate) navigator.vibrate([40,40,40]); toast('Redresse le téléphone (niveau en vert)', 'err'); return; }
+  busy = true;
+  try {
+    const fl = $('#flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); if (navigator.vibrate) navigator.vibrate(25);
+    const v = Cam.video, roll = Sens.alive() ? Sens.roll : 0, pitch = Sens.alive() ? Sens.pitch : null;
+    const c = canvas(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0);
+    const res = await processImage(c, c.width, c.height, isExtra(shot) ? 0 : roll, shot);
+    c.width = c.height = 0;
+    Object.assign(res.qualite, {roll: +roll.toFixed(1), pitch: pitch == null ? null : +pitch.toFixed(1), src: `${v.videoWidth}x${v.videoHeight}`, mode: 'live'});
+    if (isExt(shot) && pitch != null && pitch < CONFIG.PITCH_MIN_EXT) res.qualite.warnings.push('plongee');
+    showReview(res);
+  } catch(e){ console.error(e); toast('Erreur de prise de vue : ' + e.message, 'err'); }
+  finally { busy = false; }
+}
+function onNativeFile(e){
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = async () => {
+    const shot = curShot();
+    try {
+      const res = await processImage(img, img.naturalWidth, img.naturalHeight, 0, shot);
+      Object.assign(res.qualite, {src: `${img.naturalWidth}x${img.naturalHeight}`, mode: 'natif'});
+      if (img.naturalHeight > img.naturalWidth) res.qualite.warnings.unshift('verticale');
+      showReview(res);
+    } catch(err){ toast('Photo illisible : ' + err.message, 'err'); }
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => toast('Format de photo non lu par le navigateur', 'err');
+  img.src = url;
+}
+function showReview(res){
+  S.reviewing = res;
+  const ri = $('#revImg'); ri.src = res.url; ri.hidden = false; $('#guide').style.display = 'none'; $('#level').hidden = true;
+  $('#shootBox').hidden = true; $('#revBox').hidden = false;
+  const w = res.qualite.warnings, blocking = w.includes('verticale');
+  $('#revWarn').innerHTML = w.length ? w.map(x => `<span class="${x === 'verticale' || x === 'floue' ? 'bad' : ''}">⚠ ${esc(WARN_LABEL[x] || x)}</span>`).join('') : '<span style="color:#4ade80">✓ Photo correcte</span>';
+  const kb = $('#keepBtn'); kb.hidden = blocking; kb.textContent = w.length ? 'Garder quand même' : '✓ Garder'; kb.className = 'btn ' + (w.length ? 'ghost' : 'ok');
+}
+function hideReview(){
+  if (S.reviewing && S.reviewing.url) URL.revokeObjectURL(S.reviewing.url);
+  S.reviewing = null; $('#revImg').hidden = true; $('#revImg').removeAttribute('src'); $('#guide').style.display = '';
+  $('#shootBox').hidden = false; $('#revBox').hidden = true;
+}
+async function keepShot(){
+  const res = S.reviewing, shot = curShot(), s = S.sess; if (!res || !shot) return;
+  const ts = Date.now();
+  if (isExtra(shot) && !s.defauts.some(d => d.code === shot.code)) s.defauts.push({code: shot.code, label: shot.label, ordre: shot.ordre, cat: shot.cat});
+  s.shots[shot.code] = {done: true, warnings: res.qualite.warnings, ts};
+  delete s.refaire[shot.code]; delete s.na[shot.code];
+  await IDB.put('thumbs', res.thumb, `${s.id}|${shot.code}`);
+  await saveSess();
+  await Queue.add({type:'photo', vehiculeId: s.id, ts, par: S.profil.nom, blob: res.blob, thumb: res.thumb, qualite: res.qualite,
+    shot: {code: shot.code, label: shot.label, ordre: shot.ordre, cat: shot.cat, req: !!shot.req, plate: !!shot.plate, studio: !!shot.studio}});
+  const wasDef = isExtra(shot);
+  hideReview(); S.defShot = null;
+  const nx = wasDef ? (shotDone(S.shotCode) ? nextCode(S.shotCode) : S.shotCode) : nextCode(shot.code);
+  if (!nx) return finishCapture();
+  S.shotCode = nx; updateShotUI();
+}
+async function exitCam(){
+  S.inCam = false; Cam.stop(); hideReviewSafe(); const c = $('#cam'); if (c) c.remove(); await leaveLandscape();
+}
+function hideReviewSafe(){ try { if (S.reviewing && S.reviewing.url) URL.revokeObjectURL(S.reviewing.url); } catch(e){} S.reviewing = null; }
+async function finishCapture(){ await exitCam(); go('finish'); }
+async function showGrid(){
+  const ov = $('#gridOv'), s = S.sess; $('#cam').classList.add('grid-open'); ov.hidden = false;
+  const items = [];
+  for (const x of SHOTS){
+    const u = (shotDone(x.code) || s.refaire[x.code]) ? await thumbUrl(x.code) : null;
+    const st = s.refaire[x.code] ? '<span style="color:#f87171">↺</span>' : shotDone(x.code) ? ((s.shots[x.code].warnings||[]).length ? '<span style="color:#fcd34d">⚠</span>' : '<span style="color:#4ade80">✓</span>') : s.na[x.code] ? '<span style="color:#94a3b8">—</span>' : (x.req ? '<span style="color:#f87171">●</span>' : '<span style="color:#64748b">○</span>');
+    items.push(`<button data-act="gridPick" data-code="${x.code}" class="${x.code === S.shotCode ? 'cur' : ''} ${s.refaire[x.code] ? 'ref' : ''}"><div class="t" style="${u ? `background-image:url('${u}')` : ''}">${u ? '' : (s.na[x.code] ? 'N/A' : '📷')}</div><div class="l">${st} ${esc(x.label)}</div></button>`);
+  }
+  for (const d of s.defauts){ const u = await thumbUrl(d.code); items.push(`<button disabled><div class="t" style="${u ? `background-image:url('${u}')` : ''}"></div><div class="l">${d.cat === 'equipement' ? '★' : '⚑'} ${esc(d.label)}</div></button>`); }
+  const miss = missingReq().length;
+  ov.innerHTML = `<div class="gh"><h3><span class="immat">${esc(s.immat)}</span></h3><button class="btn sm ghost" data-act="gridClose">Fermer</button><button class="btn sm ${miss ? '' : 'ok'}" data-act="finishCam">${miss ? `Terminer (${miss} manquante${miss>1?'s':''})` : '✓ Terminer'}</button></div><div class="sg">${items.join('')}</div>`;
+}
+function closeGrid(){ $('#gridOv').hidden = true; $('#cam').classList.remove('grid-open'); }
+
+/* =========================== Espace vendeurs =========================== */
+function vehStats(v){
+  const im = v.photo_images || [], na = Object.keys((v.checklist && v.checklist.na) || {}).length, req = v.nb_requises || reqShots().length;
+  return { req, done: v.mode === 'import' ? im.length : Math.min(req, im.filter(i => i.obligatoire).length + na),
+    pend: im.filter(i => i.traitement === 'en_attente' || i.traitement === 'en_cours').length, errs: im.filter(i => i.traitement === 'erreur').length,
+    plq: im.filter(i => i.plaque === 'non_detectee').length, ref: im.filter(i => i.validation === 'refaire').length, def: im.filter(i => i.categorie === 'defaut').length };
+}
+async function renderVList(){
+  const F = [['a_valider','À valider'],['a_refaire','À refaire'],['en_cours','En cours'],['valide','Validés'],['tous','Tous']];
+  app.innerHTML = `${topBar('Espace vendeurs · photos VO')}<div class="wrap">${demoBanner()}
+    <div class="row" style="margin-bottom:12px"><input class="grow" style="max-width:360px" data-on="vsearch" placeholder="Rechercher une immatriculation ou un modèle" value="${esc(S.vSearch)}"><button class="btn ghost sm" data-act="vRefresh">↻ Actualiser</button></div>
+    <div class="chips" id="vChips"></div><div class="list" id="vList"><p class="mut">Chargement…</p></div></div>`;
+  paintQueue();
+  let vs; try { vs = await API.listVehicules(); } catch(e){ $('#vList').innerHTML = `<p class="err-t">Impossible de charger : ${esc(e.message)}</p>`; return; }
+  if (S.view !== 'vlist') return;
+  S.vAll = vs;
+  $('#vChips').innerHTML = F.map(([k,l]) => `<button class="chip ${S.vFilter === k ? 'on' : ''}" data-act="vFilter" data-f="${k}">${l} <span class="mut">${k === 'tous' ? vs.length : vs.filter(v => v.statut === k).length}</span></button>`).join('');
+  await paintVList();
+  S.vTimer = setTimeout(() => { const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.on === 'vsearch';
+    if (S.view === 'vlist' && !S.lb && !typing && !document.querySelector('.modal')) renderVList(); }, 30000);
+}
+async function paintVList(){
+  const q = S.vSearch.trim().toLowerCase();
+  const vs = (S.vAll || []).filter(v => (S.vFilter === 'tous' || v.statut === S.vFilter) && (!q || (v.immat + ' ' + (v.marque_modele || '') + ' ' + (v.ref_stock || '')).toLowerCase().includes(q)));
+  const box = $('#vList'); if (!box) return;
+  if (!vs.length){ box.innerHTML = `<p class="mut">Aucun véhicule.</p>`; return; }
+  const urls = await API.urls(vs.map(thumbOf));
+  box.innerHTML = vs.map(v => { const st = vehStats(v), sb = STATUT[v.statut] || [v.statut, ''];
+    return `<div class="item" data-act="vOpen" data-id="${v.id}"><div class="th" style="${urls[thumbOf(v)] ? `background-image:url('${urls[thumbOf(v)]}')` : ''}"></div>
+      <div class="meta"><div><span class="immat" style="font-size:17px">${esc(v.immat)}</span> <span class="badge ${sb[1]}">${sb[0]}</span></div>
+      <div class="mut small">${esc([v.marque_modele, v.couleur, v.ref_stock && 'Réf. ' + v.ref_stock].filter(Boolean).join(' · '))}</div>
+      <div class="small">${esc(v.prepare_par_nom || '')} · ${fmtDate(v.fini_le || v.updated_at)}</div>
+      <div class="row" style="gap:4px;margin-top:4px"><span class="badge ${st.done >= st.req ? 'ok' : ''}">${st.done}/${st.req} photos</span>${st.def ? `<span class="badge">${st.def} défaut${st.def>1?'s':''}</span>` : ''}
+      ${st.pend ? `<span class="badge info">Traitement en cours (${st.pend})</span>` : ''}${st.plq ? `<span class="badge warn">${st.plq} plaque${st.plq>1?'s':''} à vérifier</span>` : ''}${st.errs ? `<span class="badge err">${st.errs} erreur${st.errs>1?'s':''}</span>` : ''}${st.ref ? `<span class="badge err">${st.ref} à refaire</span>` : ''}</div></div></div>`; }).join('');
+}
+async function renderVDetail(){
+  const id = S.vId;
+  app.innerHTML = `${topBar('Photos du véhicule', 'vlist')}<div class="wrap" id="vd"><p class="mut">Chargement…</p></div>`; paintQueue();
+  let data; try { data = await API.getVehicule(id); } catch(e){ $('#vd').innerHTML = `<p class="err-t">Véhicule introuvable : ${esc(e.message)}</p>`; return; }
+  if (S.view !== 'vdetail' || S.vId !== id) return;
+  S.vData = data; history.replaceState(null, '', '#v=' + id);
+  await paintVDetail();
+  const pend = data.imgs.some(i => i.traitement === 'en_attente' || i.traitement === 'en_cours');
+  if (pend) S.vTimer = setTimeout(() => { if (S.view === 'vdetail' && S.vId === id && !S.lb && !document.querySelector('.modal')) renderVDetail(); }, 15000);
+}
+function orderedTiles(){
+  const {veh, imgs} = S.vData, byCode = new Map(imgs.map(i => [i.shot_code, i])), na = (veh.checklist && veh.checklist.na) || {}, out = [];
+  if (veh.mode === 'import'){ imgs.slice().sort((a, b) => a.ordre - b.ordre).forEach((i, n) => out.push({img: i, shot: {code: i.shot_code, label: i.shot_label, cat: i.categorie}, num: n + 1})); return out; }
+  SHOTS.forEach(sh => { const i = byCode.get(sh.code); if (i) out.push({img: i, shot: sh}); else if (sh.req) out.push({img: null, shot: sh, na: na[sh.code]}); });
+  imgs.filter(i => !shotByCode(i.shot_code)).sort((a,b) => a.ordre - b.ordre).forEach(i => out.push({img: i, shot: {code: i.shot_code, label: i.shot_label, cat: i.categorie}}));
+  let n = 0; out.forEach(t => { if (t.img) t.num = ++n; });          // même numérotation que le ZIP
+  return out;
+}
+async function paintVDetail(){
+  const {veh, imgs} = S.vData, st = vehStats({...veh, photo_images: imgs}), sb = STATUT[veh.statut] || [veh.statut, ''];
+  const tiles = orderedTiles(), hasStudio = imgs.some(i => i.path_studio);
+  const paths = tiles.filter(t => t.img).map(t => tileSrc(t.img));
+  const urls = await API.urls(paths);
+  const checks = (veh.checklist && veh.checklist.checks) || {};
+  const nChecks = CHECKLIST.filter((c,i) => checks[i]).length;
+  $('#vd').innerHTML = `<div class="card"><div class="row" style="align-items:flex-start">
+      <div class="grow"><div class="row"><span class="immat" style="font-size:24px">${esc(veh.immat)}</span><span class="badge ${sb[1]}">${sb[0]}</span></div>
+        <div class="mut">${esc([veh.marque_modele, veh.couleur].filter(Boolean).join(' · '))}</div>
+        <div class="kv" style="margin-top:10px"><b>Préparateur</b><span>${esc(veh.prepare_par_nom || '—')}</span><b>Terminé le</b><span>${fmtDate(veh.fini_le) || '—'}</span>
+        ${veh.ref_stock ? `<b>Réf. stock</b><span>${esc(veh.ref_stock)}</span>` : ''}<b>Check-list</b><span>${nChecks}/${CHECKLIST.length} points cochés</span>
+        ${veh.valide_par_nom ? `<b>Validé par</b><span>${esc(veh.valide_par_nom)} · ${fmtDate(veh.valide_le)}</span>` : ''}</div>
+        ${veh.commentaire ? `<p style="margin:10px 0 0;padding:10px;background:#f8fafc;border-radius:10px"><b>Commentaire :</b> ${esc(veh.commentaire)}</p>` : ''}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:240px">
+        <button class="btn acc" data-act="zip">⬇ Télécharger pour Spider-VO</button>
+        <label class="row small" style="gap:6px"><input type="checkbox" id="optStudio" style="width:18px;height:18px" ${S.vVariant === 'studio' ? 'checked' : ''} data-on="variant"> Vues extérieures sur fond studio</label>
+        <label class="row small" style="gap:6px"><input type="checkbox" id="optDef" style="width:18px;height:18px"> Inclure les photos de défauts</label>
+        <div class="row" style="gap:8px"><button class="btn ok sm grow" data-act="vValidate">✓ Valider</button><button class="btn err sm grow" data-act="vSendBack" ${st.ref ? '' : 'disabled'}>↺ Renvoyer (${st.ref})</button></div>
+      </div></div>
+      <div class="row" style="gap:6px;margin-top:12px">${st.pend ? `<span class="badge info">Traitement serveur en cours : ${st.pend} photo${st.pend>1?'s':''}</span>` : (hasStudio ? '<span class="badge ok">Fonds studio prêts</span>' : '')}
+      ${st.plq ? `<span class="badge warn">${st.plq} plaque${st.plq>1?'s':''} non détectée${st.plq>1?'s':''} : ouvre la photo pour la masquer</span>` : ''}${st.errs ? `<span class="badge err">${st.errs} erreur${st.errs>1?'s':''} de traitement</span>` : ''}
+      <span class="badge ${st.done >= st.req ? 'ok' : 'warn'}">${st.done}/${st.req} photos obligatoires</span></div></div>
+    <div class="tiles">${tiles.map((t, k) => tileHTML(t, k, urls)).join('')}</div>`;
+}
+function tileSrc(i){ if (S.vVariant === 'studio' && i.path_studio) return i.path_thumb_studio || i.path_studio; return i.path_thumb_final || i.path_thumb || i.path_final || i.path_source; }
+function tileHTML(t, k, urls){
+  if (!t.img) return `<div class="tile"><div class="img missing">${t.na ? 'Pas possible' : 'Manquante'}</div><div class="body"><div class="lbl">${esc(t.shot.label)}</div><div class="bdg">${t.na ? `<span class="badge">${esc(t.na)}</span>` : '<span class="badge err">Photo non prise</span>'}</div></div></div>`;
+  const i = t.img, q = i.qualite || {}, b = [];
+  (q.warnings || []).forEach(w => b.push(`<span class="badge warn">${esc(WARN_LABEL[w] || w)}</span>`));
+  if (i.traitement === 'en_attente' || i.traitement === 'en_cours') b.push('<span class="badge info">Traitement…</span>');
+  if (i.traitement === 'erreur') b.push(`<span class="badge err" title="${esc(i.erreur || '')}">Erreur traitement</span>`);
+  if (i.plaque === 'masquee') b.push('<span class="badge ok">Plaque masquée</span>');
+  if (i.plaque === 'manuelle') b.push('<span class="badge ok">Plaque masquée (manuel)</span>');
+  if (i.plaque === 'non_detectee') b.push('<span class="badge warn">Plaque non détectée</span>');
+  if (i.path_studio) b.push('<span class="badge info">Studio</span>');
+  if (i.validation === 'refaire') b.push(`<span class="badge err">À refaire${i.validation_note ? ' : ' + esc(i.validation_note) : ''}</span>`);
+  const src = urls[tileSrc(i)];
+  return `<div class="tile ${i.validation === 'refaire' ? 'ref' : ''}"><div class="img" data-act="lbOpen" data-k="${k}" style="${src ? `background-image:url('${src}')` : ''}"><span class="n">${pad(t.num)}</span></div>
+    <div class="body"><div class="lbl">${esc(t.shot.label || i.shot_label)}</div><div class="bdg">${b.join('')}</div>
+    <div class="acts"><button class="${i.validation === 'ok' ? 'on-ok' : ''}" data-act="imgOk" data-id="${i.id}">✓ OK</button><button class="${i.validation === 'refaire' ? 'on-ref' : ''}" data-act="imgRef" data-id="${i.id}">↺ À refaire</button></div></div></div>`;
+}
+async function downloadZip(){
+  const {veh} = S.vData, useStudio = $('#optStudio').checked, withDef = $('#optDef').checked;
+  const list = orderedTiles().filter(t => t.img && (withDef || t.img.categorie !== 'defaut')).map(t => t.img);
+  const warn = [];
+  if (list.some(i => i.traitement === 'en_attente' || i.traitement === 'en_cours')) warn.push('des photos sont encore en traitement (plaque / fond studio)');
+  if (list.some(i => i.plaque === 'non_detectee')) warn.push('des plaques n\'ont pas été détectées');
+  if (API.demo) warn.push('mode démo : plaques non masquées et pas de fond studio');
+  if (warn.length && !(await modal({title:'Télécharger quand même ?', html:`<p>Attention : ${warn.map(esc).join(' ; ')}.</p>`, ok:'Télécharger'}))) return;
+  const btn = $('[data-act=zip]'), lab = btn.textContent; btn.disabled = true;
+  try {
+    const zip = new JSZip(), name = immatFile(veh.immat);
+    for (let k = 0; k < list.length; k++){
+      const i = list[k], p = (useStudio && i.path_studio) ? i.path_studio : (i.path_final || i.path_source);
+      btn.textContent = `Préparation ${k + 1}/${list.length}…`;
+      zip.file(`${name}_${pad(k + 1)}.jpg`, await API.blob(p));
+    }
+    const out = await zip.generateAsync({type:'blob'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = `${name}_photos.zip`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast(`${list.length} photos prêtes à glisser dans Spider-VO`, 'ok');
+  } catch(e){ toast('Téléchargement impossible : ' + e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = lab; }
+}
+
+/* ---------- Visionneuse + masquage manuel de plaque ---------- */
+async function openLB(k){
+  const all = orderedTiles(), tiles = all.filter(t => t.img);
+  const t = all[k]; if (!t || !t.img) return;
+  S.lb = {list: tiles, i: tiles.indexOf(t), variant: null, draw: false, rect: null};
+  await paintLB();
+}
+function lbVariants(i){ const v = [['source','Originale']]; if (i.path_final && i.path_final !== i.path_source) v.push(['final','Plaque masquée']); if (i.path_studio) v.push(['studio','Fond studio']); return v; }
+async function paintLB(){
+  const L = S.lb; if (!L) return; const i = L.list[L.i].img, sh = L.list[L.i].shot, vs = lbVariants(i);
+  if (!L.variant || !vs.find(v => v[0] === L.variant)) L.variant = (S.vVariant === 'studio' && i.path_studio) ? 'studio' : vs[vs.length > 1 && vs[1][0] === 'final' ? 1 : 0][0];
+  const path = L.variant === 'studio' ? i.path_studio : L.variant === 'final' ? i.path_final : i.path_source;
+  const url = (await API.urls([path]))[path];
+  let lb = $('.lb'); if (!lb){ lb = document.createElement('div'); lb.className = 'lb'; document.body.appendChild(lb); }
+  const canDraw = !API.demo && i.need_plate !== undefined && L.variant !== 'studio';
+  const z = i.plaque_manuelle;
+  lb.innerHTML = `<div class="lbh"><div class="t">${pad(L.list[L.i].num || L.i + 1)} · ${esc(sh.label || i.shot_label)}</div>
+      ${vs.map(v => `<button class="${L.variant === v[0] ? 'on' : ''}" data-act="lbVar" data-v="${v[0]}">${v[1]}</button>`).join('')}
+      ${canDraw ? `<button data-act="lbDraw" class="${L.draw ? 'on' : ''}">▭ Masquer une plaque</button>` : ''}
+      <button data-act="imgOk" data-id="${i.id}" style="${i.validation === 'ok' ? 'background:#16a34a' : ''}">✓ OK</button>
+      <button data-act="imgRef" data-id="${i.id}" style="${i.validation === 'refaire' ? 'background:#dc2626' : ''}">↺ À refaire</button>
+      <button data-act="lbClose">✕</button></div>
+    <div class="stage"><button class="nav p" data-act="lbPrev">‹</button><div class="pic"><img src="${url || ''}" alt="" id="lbImg" draggable="false">
+      ${z && L.variant !== 'studio' ? `<div class="zone" style="left:${z.x*100}%;top:${z.y*100}%;width:${z.w*100}%;height:${z.h*100}%"></div>` : ''}
+      ${L.draw ? `<div class="draw" id="lbDrawZone"></div><div class="tip">Trace un rectangle sur la plaque${L.rect ? ` · <button class="btn sm ok" data-act="lbSaveZone" style="min-height:28px">Enregistrer</button>` : ''}</div>` : ''}
+      ${L.rect ? `<div class="zone" id="lbRect" style="left:${L.rect.x*100}%;top:${L.rect.y*100}%;width:${L.rect.w*100}%;height:${L.rect.h*100}%"></div>` : ''}</div>
+      <button class="nav n" data-act="lbNext">›</button></div>`;
+  if (L.draw) bindDraw();
+}
+function bindDraw(){
+  const zone = $('#lbDrawZone'); if (!zone) return; let st = null;
+  const pos = e => { const r = zone.getBoundingClientRect(); return {x: Math.min(1, Math.max(0, (e.clientX - r.left)/r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top)/r.height))}; };
+  zone.addEventListener('pointerdown', e => { st = pos(e); zone.setPointerCapture(e.pointerId); });
+  zone.addEventListener('pointermove', e => { if (!st) return; const p = pos(e);
+    S.lb.rect = {x: Math.min(st.x, p.x), y: Math.min(st.y, p.y), w: Math.abs(p.x - st.x), h: Math.abs(p.y - st.y)};
+    let r = $('#lbRect'); if (!r){ r = document.createElement('div'); r.className = 'zone'; r.id = 'lbRect'; zone.parentNode.appendChild(r); }
+    Object.assign(r.style, {left: S.lb.rect.x*100 + '%', top: S.lb.rect.y*100 + '%', width: S.lb.rect.w*100 + '%', height: S.lb.rect.h*100 + '%'}); });
+  zone.addEventListener('pointerup', () => { st = null; if (S.lb.rect && S.lb.rect.w > 0.01 && S.lb.rect.h > 0.005) paintLB(); else S.lb.rect = null; });
+}
+function closeLB(){ const lb = $('.lb'); if (lb) lb.remove(); const had = !!S.lb; S.lb = null; if (had && S.view === 'vdetail') renderVDetail(); }
+addEventListener('keydown', e => { if (!S.lb) return; if (e.key === 'Escape') closeLB(); if (e.key === 'ArrowRight') ACT.lbNext(); if (e.key === 'ArrowLeft') ACT.lbPrev(); });
+
+/* =========================== Actions =========================== */
+async function resumeRemote(id){
+  try {
+    const {veh, imgs} = await API.getVehicule(id);
+    if (veh.mode === 'import'){
+      const ref = imgs.filter(i => i.validation === 'refaire').sort((a, b) => a.ordre - b.ordre);
+      const u = await API.urls(ref.map(i => i.path_thumb));
+      S.sess = {id, immat: veh.immat, marque_modele: veh.marque_modele, checks: (veh.checklist && veh.checklist.checks) || {}, na:{}, shots:{}, defauts:[], refaire:{}, remoteThumbs:{}, mode:'import', statut:'en_cours', created_at: veh.created_at, remote: true};
+      S.rep = ref.map(i => ({code: i.shot_code, label: i.shot_label, ordre: i.ordre, note: i.validation_note, thumb: u[i.path_thumb], done: false}));
+      await saveSess();
+      if (veh.statut === 'a_refaire') await Queue.add({type:'veh_patch', id, patch:{statut:'en_cours'}});
+      return go('reprise');
+    }
+    const u = await API.urls(imgs.map(i => i.path_thumb));
+    const old = await IDB.get('sessions', id);
+    S.sess = {id, immat: veh.immat, marque_modele: veh.marque_modele, couleur: veh.couleur, ref_stock: veh.ref_stock,
+      checks: (veh.checklist && veh.checklist.checks) || {}, na: (veh.checklist && veh.checklist.na) || {}, shots:{}, defauts:[], refaire:{}, remoteThumbs:{},
+      commentaire: veh.commentaire || '', statut:'en_cours', created_at: veh.created_at, remote: true};
+    imgs.forEach(i => { S.sess.shots[i.shot_code] = {done: true, warnings: (i.qualite && i.qualite.warnings) || [], ts: 0}; S.sess.remoteThumbs[i.shot_code] = u[i.path_thumb];
+      if (i.validation === 'refaire') S.sess.refaire[i.shot_code] = i.validation_note || 'demandé par le vendeur';
+      if (i.categorie === 'defaut' || i.categorie === 'equipement') S.sess.defauts.push({code: i.shot_code, label: i.shot_label, ordre: i.ordre, cat: i.categorie}); });
+    if (old && old.checks) S.sess.checks = {...old.checks, ...S.sess.checks};
+    await saveSess();
+    if (veh.statut === 'a_refaire') await Queue.add({type:'veh_patch', id, patch:{statut:'en_cours'}});
+    startCapture(nextCode(null));
+  } catch(e){ toast('Impossible d\'ouvrir ce véhicule : ' + e.message, 'err'); }
+}
+const ACT = {
+  go: el => go(el.dataset.view),
+  logout: async () => { await API.logout(); S.user = null; go('login'); },
+  newVeh: () => go('new'),
+  resumeLocal: async el => { S.sess = await IDB.get('sessions', el.dataset.id); if (!S.sess) return; S.imp = [];
+    if (!CHECKLIST.every((c,i) => S.sess.checks[i])) return go('checklist');
+    if (S.sess.mode === 'import') return go('roadmap');
+    startCapture(nextCode(null)); },
+  dropLocal: async (el, e) => { e.stopPropagation();
+    if (!(await modal({title:'Retirer de ce téléphone ?', html:'<p>Les photos déjà envoyées restent sur le serveur.</p>', ok:'Retirer', danger:true}))) return;
+    await IDB.del('sessions', el.dataset.id); renderHome(); },
+  resumeRemote: el => resumeRemote(el.dataset.id),
+  startCam: () => { S.sess.mode = 'guide'; saveSess(); startCapture(nextCode(null)); },
+  shoot: () => shoot(),
+  askSens: async el => { if (await Sens.ask()) el.hidden = true; else toast('Capteurs refusés : réglages Safari > Mouvement et orientation', 'err'); },
+  keep: () => keepShot(),
+  retake: () => hideReview(),
+  nativeShot: () => $('#nativeInput').click(),
+  grid: () => showGrid(),
+  gridClose: () => closeGrid(),
+  gridPick: el => { S.defShot = null; S.shotCode = el.dataset.code; closeGrid(); if (S.reviewing) hideReview(); updateShotUI(); },
+  finishCam: () => finishCapture(),
+  quitCam: async () => { await exitCam(); go('home'); },
+  camAt: el => startCapture(el.dataset.code || nextCode(null)),
+  naShot: async () => {
+    const shot = curShot(); if (!shot) return;
+    let reason = 'Non concernée';
+    if (shot.req){ const r = await modal({title:`${shot.label} : pas possible ?`, options:['Non équipé','Inaccessible','Autre'], input:'Précision (facultatif)', ok:'Valider'});
+      if (!r) return; reason = [['Non équipé','Inaccessible','Autre'][r.choice ?? 2], r.text].filter(Boolean).join(' : '); }
+    S.sess.na[shot.code] = reason; delete S.sess.refaire[shot.code]; await saveSess();
+    const nx = nextCode(shot.code); if (!nx) return finishCapture(); S.shotCode = nx; updateShotUI(); },
+  addDefaut: async () => {
+    const r = await modal({title:'Photographier un défaut', options: DEFAUT_TYPES, input:'Où ? (ex. aile avant gauche)', ok:'Photographier'});
+    if (!r) return;
+    const type = DEFAUT_TYPES[r.choice ?? 5], n = S.sess.defauts.filter(d => d.cat !== 'equipement').length + 1;
+    S.defShot = {code: `def_${Date.now()}`, label: `Défaut : ${type}${r.text ? ' · ' + r.text : ''}`, cat:'defaut', req:false, plate:false, studio:false, ordre: 200 + n, guide:{t:'def'},
+      hint:"Approche-toi du défaut (30 à 50 cm), bien net, sans reflet. Fais une 2e photo plus large si besoin pour situer l'endroit."};
+    updateShotUI(); },
+  addEquip: async () => {
+    const r = await modal({title:'Photographier un équipement', options: EQUIP_TYPES, input:'Précision (ex. affichage tête haute, sièges massants…)', ok:'Photographier'});
+    if (!r) return;
+    const type = EQUIP_TYPES[r.choice ?? 7], n = S.sess.defauts.filter(d => d.cat === 'equipement').length + 1;
+    S.defShot = {code: `eqp_${Date.now()}`, label: r.text ? `${type} · ${r.text}` : type, cat:'equipement', req:false, plate:false, studio:false, ordre: 100 + n, guide:{t:'int'},
+      hint:"Bien de face, net, sans reflet. Écran allumé si c'est un menu. Une photo par équipement : enchaîne avec ＋ Équipement pour le suivant."};
+    updateShotUI(); },
+  zoom: el => { Cam.manualZoom = true; Cam.setZoom(+el.dataset.z); },
+  goRoadmap: () => { S.sess.mode = 'import'; saveSess(); go('roadmap'); },
+  repSend: async () => {
+    await Queue.add({type:'veh_patch', id: S.sess.id, patch:{statut:'a_valider', fini_le: nowIso(), notifie_le: null}});
+    S.rep = []; toast('Renvoyé aux vendeurs ✓', 'ok'); go('home'); },
+  impMove: el => { const k = +el.dataset.k, d = +el.dataset.d, L = S.imp; [L[k], L[k + d]] = [L[k + d], L[k]]; renderImport(); },
+  impDel: el => { const x = S.imp.splice(+el.dataset.k, 1)[0]; if (x) URL.revokeObjectURL(x.res.url); renderImport(); },
+  impSend: async () => {
+    const s = S.sess, L = S.imp || []; if (!L.length) return;
+    s.commentaire = ($('#finCom') || {}).value || '';
+    const ts = Date.now();
+    for (let k = 0; k < L.length; k++){
+      const r = L[k].res;
+      await Queue.add({type:'photo', vehiculeId: s.id, ts: ts + k, par: S.profil.nom, blob: r.blob, thumb: r.thumb, qualite: r.qualite,
+        shot: {code: `p${String(k + 1).padStart(3, '0')}`, label: `Photo ${k + 1}`, ordre: k + 1, cat: 'serie', req: false, plate: true, studio: false}});
+    }
+    await Queue.add({type:'veh_patch', id: s.id, patch:{statut:'a_valider', mode:'import', nb_requises: L.length, fini_le: nowIso(), checklist:{checks: s.checks}, commentaire: s.commentaire || null, notifie_le: null}});
+    L.forEach(x => URL.revokeObjectURL(x.res.url)); S.imp = [];
+    s.statut = 'a_valider'; await saveSess();
+    toast(`${L.length} photos envoyées ✓ Elles partent en arrière-plan.`, 'ok'); go('home'); },
+  sendVeh: async () => {
+    const s = S.sess; s.commentaire = ($('#finCom') || {}).value || '';
+    await Queue.add({type:'veh_patch', id: s.id, patch:{statut:'a_valider', fini_le: nowIso(), checklist:{checks: s.checks, na: s.na}, commentaire: s.commentaire || null, notifie_le: null}});
+    s.statut = 'a_valider'; await saveSess();
+    toast('Envoyé aux vendeurs ✓ Les photos partent en arrière-plan.', 'ok'); go('home'); },
+  vFilter: el => { S.vFilter = el.dataset.f; $$('#vChips .chip').forEach(c => c.classList.toggle('on', c === el)); paintVList(); },
+  vRefresh: () => renderVList(),
+  vOpen: el => go('vdetail', {vId: el.dataset.id}),
+  zip: () => downloadZip(),
+  imgOk: async el => { await setValidation(el.dataset.id, 'ok', null); },
+  imgRef: async el => {
+    const r = await modal({title:'Photo à refaire', input:'Pourquoi ? (ex. reflet sur la portière, trop loin…)', ok:'Demander'}); if (!r) return;
+    await setValidation(el.dataset.id, 'refaire', r.text || null); },
+  vValidate: async () => {
+    const {veh, imgs} = S.vData;
+    if (imgs.some(i => i.validation === 'refaire') && !(await modal({title:'Des photos sont marquées « à refaire »', html:'<p>Valider le véhicule quand même ?</p>', ok:'Valider'}))) return;
+    try { await API.patchVehicule(veh.id, {statut:'valide', valide_par_nom: S.profil.nom, valide_le: nowIso()});
+      for (const i of imgs.filter(x => x.validation === 'en_attente')) await API.updateImage(i.id, {validation:'ok'});
+      toast('Véhicule validé ✓', 'ok'); renderVDetail(); } catch(e){ toast(e.message, 'err'); } },
+  vSendBack: async () => {
+    const {veh} = S.vData;
+    try { await API.patchVehicule(veh.id, {statut:'a_refaire'}); toast('Renvoyé au préparateur', 'ok'); renderVDetail(); } catch(e){ toast(e.message, 'err'); } },
+  lbOpen: el => openLB(+el.dataset.k),
+  lbClose: () => closeLB(),
+  lbNext: () => { if (!S.lb) return; S.lb.i = (S.lb.i + 1) % S.lb.list.length; S.lb.variant = null; S.lb.draw = false; S.lb.rect = null; paintLB(); },
+  lbPrev: () => { if (!S.lb) return; S.lb.i = (S.lb.i - 1 + S.lb.list.length) % S.lb.list.length; S.lb.variant = null; S.lb.draw = false; S.lb.rect = null; paintLB(); },
+  lbVar: el => { S.lb.variant = el.dataset.v; S.lb.draw = false; S.lb.rect = null; paintLB(); },
+  lbDraw: () => { S.lb.draw = !S.lb.draw; S.lb.rect = null; if (S.lb.draw && S.lb.variant === 'studio') S.lb.variant = 'source'; paintLB(); },
+  lbSaveZone: async () => {
+    const L = S.lb, i = L.list[L.i].img, r = L.rect; if (!r) return;
+    const z = {x: +r.x.toFixed(4), y: +r.y.toFixed(4), w: +r.w.toFixed(4), h: +r.h.toFixed(4)};
+    try { await API.updateImage(i.id, {plaque_manuelle: z, traitement:'en_attente', essais: 0, erreur: null}); i.plaque_manuelle = z; i.traitement = 'en_attente';
+      L.draw = false; L.rect = null; toast('Zone enregistrée : la photo va être retraitée', 'ok'); paintLB(); } catch(e){ toast(e.message, 'err'); } },
+};
+async function setValidation(id, val, note){
+  try { await API.updateImage(id, {validation: val, validation_note: note});
+    const i = S.vData && S.vData.imgs.find(x => x.id === id); if (i){ i.validation = val; i.validation_note = note; }
+    if (S.lb){ paintLB(); } else if (S.view === 'vdetail') paintVDetail();
+  } catch(e){ toast(e.message, 'err'); }
+}
+
+/* =========================== Événements =========================== */
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const fn = ACT[el.dataset.act]; if (fn){ e.preventDefault(); fn(el, e); } });
+document.addEventListener('change', e => {
+  const c = e.target.closest('[data-chk]');
+  if (c && S.sess){ S.sess.checks[c.dataset.chk] = c.checked; saveSess(); const all = CHECKLIST.every((x,i) => S.sess.checks[i]); ['#goCam','#goRoad'].forEach(id => { const b = $(id); if (b) b.disabled = !all; }); }
+  const r = e.target.closest('[data-road]');
+  if (r && S.sess){ S.sess.road = S.sess.road || {}; S.sess.road[r.dataset.road] = r.checked; saveSess(); }
+  if (e.target.id === 'impInput') importFiles([...e.target.files]).then(() => { e.target.value = ''; });
+  if (e.target.dataset && e.target.dataset.rep) replaceShot(e.target.dataset.rep, e.target.files[0]);
+  if (e.target.matches('[data-on=variant]')){ S.vVariant = e.target.checked ? 'studio' : 'final'; paintVDetail(); }
+});
+document.addEventListener('input', e => { if (e.target.matches('[data-on=vsearch]')){ S.vSearch = e.target.value; paintVList(); } });
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-form]'); if (!f) return; e.preventDefault();
+  if (f.dataset.form === 'login'){
+    const err = $('#loginErr'); err.textContent = '';
+    try { const s = await API.login(f.ident.value, f.pwd.value); S.user = s.user; S.profil = await API.profil(s.user).catch(() => ({nom: f.ident.value.trim(), role: 'preparateur'})); Queue.run(); go(canVendeur() && innerWidth > 900 ? 'vlist' : 'home'); }
+    catch(x){ err.textContent = /invalid/i.test(x.message) ? 'Identifiant ou mot de passe incorrect' : x.message; }
+  }
+  if (f.dataset.form === 'newveh') createVehicle(f);
+});
+
+/* =========================== Démarrage =========================== */
+async function boot(){
+  try { await IDB.open(); } catch(e){ app.innerHTML = '<div class="wrap"><p class="err-t">Stockage local indisponible (navigation privée ?).</p></div>'; return; }
+  if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY){
+    if (!window.supabase){ app.innerHTML = '<div class="wrap"><p class="err-t">Connexion internet nécessaire au premier lancement.</p></div>'; return; }
+    API = new SupaBackend();
+  } else API = new DemoBackend();
+  const sess = await API.session().catch(() => null);
+  if (!sess) return go('login');
+  S.user = sess.user;
+  S.profil = await API.profil(sess.user).catch(() => ({nom: (sess.user.email || '').split('@')[0], role: 'preparateur'}));
+  Queue.refresh(); Queue.run();
+  const m = location.hash.match(/^#v=([\w-]+)/);
+  if (m && canVendeur()) return go('vdetail', {vId: m[1]});
+  go(canVendeur() && innerWidth > 900 ? 'vlist' : 'home');
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+boot();
+</script>
+</body>
+</html>
