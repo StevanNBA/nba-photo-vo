@@ -198,7 +198,7 @@ const CONFIG = {
 
 /* Série de photos : procédure NBA (ordre de prise = ordre dans le ZIP pour Spider-VO).
    pos : position du préparateur · z : zoom conseillé · req : obligatoire (sinon « si équipé »)
-   cat : exterieur | interieur | detail · plate : plaque remplacée par le cache DISTINXION · studio : fond studio possible
+   cat : exterieur | interieur | detail · plate : plaque remplacée par le cache DISTINXION · studio : fond studio possible (intérieur/équipement : vitres retouchées si l'on voit l'extérieur)
    guide : repères du viseur · angle : où se placer pour les vues extérieures (0 = face avant, sens horaire) */
 const POS = {ext:'Extérieur', avd:'Depuis la porte avant droite', ard:'Depuis la porte arrière droite', coffre:'Depuis le coffre',
              avg:'Depuis la porte avant gauche', cond:'Assis au poste de conduite (siège reculé à fond)', fin:'Pour finir'};
@@ -406,13 +406,16 @@ const IDB = {
 };
 
 /* =========================== Back-ends =========================== */
+const NO_GEN_CODES = ['int_compteur', 'int_hud', 'int_ecran', 'int_carplay'];   // jamais retouchées par IA générative
 function buildPhotoRow(it){
   const sh = it.shot, name = `${pad(sh.ordre)}_${sh.code}_${it.ts}.jpg`;
   const path_source = `${it.vehiculeId}/source/${name}`, path_thumb = `${it.vehiculeId}/thumb/${name}`;
-  const work = sh.plate || sh.studio;
+  // Intérieur / équipement : le serveur vérifie si l'on voit l'extérieur à travers les vitres (sauf compteur et écrans)
+  const studio = !!sh.studio || ((sh.cat === 'interieur' || sh.cat === 'equipement') && !NO_GEN_CODES.includes(sh.code));
+  const work = sh.plate || studio;
   return { path_source, path_thumb, row: {
     vehicule_id: it.vehiculeId, shot_code: sh.code, shot_label: sh.label, ordre: sh.ordre, categorie: sh.cat, obligatoire: !!sh.req,
-    path_source, path_thumb, need_plate: !!sh.plate, need_studio: !!sh.studio,
+    path_source, path_thumb, need_plate: !!sh.plate, need_studio: studio,
     path_final: work ? null : path_source, path_thumb_final: work ? null : path_thumb, path_studio: null, path_thumb_studio: null,
     plaque: sh.plate ? null : 'non_concernee', plaque_manuelle: null,
     traitement: work ? 'en_attente' : 'termine', traitement_debut: null, traite_le: work ? null : nowIso(), essais: 0, erreur: null,
@@ -495,7 +498,7 @@ let API;
 
 /* =========================== État global =========================== */
 const S = { user:null, profil:null, view:'home', sess:null, shotCode:null, defShot:null, inCam:false, reviewing:null, native:false,
-            vFilter:'a_valider', vSearch:'', vId:null, vVariant:'final', vData:null, lb:null, vTimer:null };
+            vFilter:'a_valider', vSearch:'', vId:null, vVariant:'studio', vData:null, lb:null, vTimer:null };
 const canVendeur = () => S.profil && (S.profil.role === 'vendeur' || S.profil.role === 'admin');
 
 /* =========================== File d'envoi (hors ligne) =========================== */
@@ -873,7 +876,7 @@ async function replaceShot(code, file){
     if (img.naturalHeight > img.naturalWidth) res.qualite.warnings.unshift('verticale');
     URL.revokeObjectURL(url);
     await Queue.add({type:'photo', vehiculeId: S.sess.id, ts: Date.now(), par: S.profil.nom, blob: res.blob, thumb: res.thumb, qualite: res.qualite,
-      shot: {code: x.code, label: x.label, ordre: x.ordre, cat: 'serie', req: false, plate: true, studio: false}});
+      shot: {code: x.code, label: x.label, ordre: x.ordre, cat: 'serie', req: false, plate: true, studio: true}});
     x.done = true; x.thumb = res.url;
     if (res.qualite.warnings.length) toast('Photo remplacée, mais : ' + res.qualite.warnings.map(w => WARN_LABEL[w] || w).join(', '), 'err');
     renderReprise();
@@ -1182,7 +1185,7 @@ async function paintVDetail(){
         ${veh.commentaire ? `<p style="margin:10px 0 0;padding:10px;background:#f8fafc;border-radius:10px"><b>Commentaire :</b> ${esc(veh.commentaire)}</p>` : ''}</div>
       <div style="display:flex;flex-direction:column;gap:8px;min-width:240px">
         <button class="btn acc" data-act="zip">⬇ Télécharger pour Spider-VO</button>
-        <label class="row small" style="gap:6px"><input type="checkbox" id="optStudio" style="width:18px;height:18px" ${S.vVariant === 'studio' ? 'checked' : ''} data-on="variant"> Vues extérieures sur fond studio</label>
+        ${hasStudio ? `<label class="row small" style="gap:6px"><input type="checkbox" id="optStudio" style="width:18px;height:18px" ${S.vVariant === 'studio' ? 'checked' : ''} data-on="variant"> Photos retouchées (fond studio, vitres)</label>` : ''}
         <label class="row small" style="gap:6px"><input type="checkbox" id="optDef" style="width:18px;height:18px"> Inclure les photos de défauts</label>
         <div class="row" style="gap:8px"><button class="btn ok sm grow" data-act="vValidate">✓ Valider</button><button class="btn err sm grow" data-act="vSendBack" ${st.ref ? '' : 'disabled'}>↺ Renvoyer (${st.ref})</button></div>
       </div></div>
@@ -1198,6 +1201,7 @@ function tileHTML(t, k, urls){
   (q.warnings || []).forEach(w => b.push(`<span class="badge warn">${esc(WARN_LABEL[w] || w)}</span>`));
   if (i.traitement === 'en_attente' || i.traitement === 'en_cours') b.push('<span class="badge info">Traitement…</span>');
   if (i.traitement === 'erreur') b.push(`<span class="badge err" title="${esc(i.erreur || '')}">Erreur traitement</span>`);
+  else if (i.erreur) b.push(`<span class="badge warn" title="${esc(i.erreur)}">Studio non généré</span>`);
   if (i.plaque === 'masquee') b.push('<span class="badge ok">Plaque masquée</span>');
   if (i.plaque === 'manuelle') b.push('<span class="badge ok">Plaque masquée (manuel)</span>');
   if (i.plaque === 'non_detectee') b.push('<span class="badge warn">Plaque non détectée</span>');
@@ -1209,7 +1213,7 @@ function tileHTML(t, k, urls){
     <div class="acts"><button class="${i.validation === 'ok' ? 'on-ok' : ''}" data-act="imgOk" data-id="${i.id}">✓ OK</button><button class="${i.validation === 'refaire' ? 'on-ref' : ''}" data-act="imgRef" data-id="${i.id}">↺ À refaire</button></div></div></div>`;
 }
 async function downloadZip(){
-  const {veh} = S.vData, useStudio = $('#optStudio').checked, withDef = $('#optDef').checked;
+  const {veh} = S.vData, useStudio = !!$('#optStudio')?.checked, withDef = $('#optDef').checked;
   const list = orderedTiles().filter(t => t.img && (withDef || t.img.categorie !== 'defaut')).map(t => t.img);
   const warn = [];
   if (list.some(i => i.traitement === 'en_attente' || i.traitement === 'en_cours')) warn.push('des photos sont encore en traitement (plaque / fond studio)');
@@ -1360,7 +1364,7 @@ const ACT = {
     for (let k = 0; k < L.length; k++){
       const r = L[k].res;
       await Queue.add({type:'photo', vehiculeId: s.id, ts: ts + k, par: S.profil.nom, blob: r.blob, thumb: r.thumb, qualite: r.qualite,
-        shot: {code: `p${String(k + 1).padStart(3, '0')}`, label: `Photo ${k + 1}`, ordre: k + 1, cat: 'serie', req: false, plate: true, studio: false}});
+        shot: {code: `p${String(k + 1).padStart(3, '0')}`, label: `Photo ${k + 1}`, ordre: k + 1, cat: 'serie', req: false, plate: true, studio: true}});
     }
     await Queue.add({type:'veh_patch', id: s.id, patch:{statut:'a_valider', mode:'import', nb_requises: L.length, fini_le: nowIso(), checklist:{checks: s.checks}, commentaire: s.commentaire || null, notifie_le: null}});
     L.forEach(x => URL.revokeObjectURL(x.res.url)); S.imp = [];
