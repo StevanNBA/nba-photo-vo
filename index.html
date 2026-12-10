@@ -197,41 +197,27 @@ const CONFIG = {
 };
 
 /* Série de photos : procédure NBA (ordre de prise = ordre dans le ZIP pour Spider-VO).
-   pos : position du préparateur · z : zoom conseillé · req : obligatoire (sinon « si équipé »)
+   pos : position du préparateur · z : zoom conseillé · req : obligatoire (sinon « si équipé », ou le texte de opt)
    cat : exterieur | interieur | detail · plate : plaque remplacée par le cache DISTINXION · studio : fond studio possible (intérieur/équipement : vitres retouchées si l'on voit l'extérieur)
    guide : repères du viseur · angle : où se placer pour les vues extérieures (0 = face avant, sens horaire) */
 const POS = {ext:'Extérieur', avd:'Depuis la porte avant droite', ard:'Depuis la porte arrière droite', coffre:'Depuis le coffre',
-             avg:'Depuis la porte avant gauche', cond:'Assis au poste de conduite (siège reculé à fond)', fin:'Pour finir'};
+             avg:'Depuis la porte avant gauche', cond:'Assis au poste de conduite (siège reculé à fond)'};
 const SHOTS = [
   // ---------- Extérieur : paysage, zoom ×2 minimum (×3 si recul), feux en plein phares si LED ----------
-  {code:'ext_34avg', pos:'ext', z:2, label:'3/4 avant gauche', cat:'exterieur', req:true, plate:true, studio:true, angle:315, guide:{t:'34', corner:150, l:'AVANT', r:'CÔTÉ GAUCHE'},
-   hint:"Photo principale. Voiture devant le bardage, feux en plein phares (si LED). Zoom ×2 (×3 si tu as le recul) : recule jusqu'à ce que la voiture touche les deux traits. Hauteur des phares. Roues avant braquées vers toi."},
-  {code:'ext_av', pos:'ext', z:2, label:'Face avant', cat:'exterieur', req:true, plate:true, studio:true, angle:0, guide:{t:'av'},
-   hint:"Bien au centre, face à la calandre, zoom ×2. Hauteur des phares, roues droites."},
-  {code:'ext_pd', pos:'ext', z:2, label:'Profil droit', cat:'exterieur', req:true, plate:false, studio:true, angle:90, guide:{t:'profil', front:'r'},
-   hint:"Face au milieu de la voiture, bien perpendiculaire, zoom ×2. Les deux roues entières."},
-  {code:'ext_34ard', pos:'ext', z:2, label:'3/4 arrière droit', cat:'exterieur', req:true, plate:true, studio:true, angle:135, guide:{t:'34', corner:150, l:'ARRIÈRE', r:'CÔTÉ DROIT'},
-   hint:"Face à l'angle arrière droit, zoom ×2, la voiture touche les deux traits. Feux allumés."},
-  {code:'ext_hayon', pos:'ext', z:2, label:'Hayon ouvert', cat:'exterieur', req:true, plate:true, studio:false, angle:135, guide:{t:'34', corner:150, l:'ARRIÈRE', r:'CÔTÉ DROIT'},
-   hint:"Même position que la photo précédente, coffre grand ouvert et vide."},
-  {code:'ext_ar', pos:'ext', z:2, label:'Face arrière', cat:'exterieur', req:false, plate:true, studio:true, angle:180, guide:{t:'ar'},
-   hint:"Bien au centre, face au hayon fermé, zoom ×2."},
-  {code:'ext_pg', pos:'ext', z:2, label:'Profil gauche', cat:'exterieur', req:false, plate:false, studio:true, angle:270, guide:{t:'profil', front:'l'},
-   hint:"Face au milieu de la voiture côté conducteur, zoom ×2."},
+  {code:'ext_34avg', pos:'ext', z:2, label:'3/4 avant gauche, roues braquées', cat:'exterieur', req:true, plate:true, studio:true, angle:315, guide:{t:'34', corner:150, l:'AVANT', r:'CÔTÉ GAUCHE'},
+   hint:"Photo principale. Roues avant braquées : volant tourné vers la droite, la jante avant se présente face à toi. Voiture devant le bardage, feux en plein phares (si LED). Zoom ×2 (×3 si tu as le recul), hauteur des phares : recule jusqu'à ce que la voiture touche les deux traits."},
+  {code:'ext_34avg_face', pos:'ext', z:2, label:'3/4 avant gauche, plus de face', cat:'exterieur', req:true, plate:true, studio:true, angle:338, guide:{t:'34', corner:250, l:'AVANT', r:'CÔTÉ GAUCHE'},
+   hint:"Roues toujours braquées. Décale-toi vers l'avant de la voiture : la face avant prend environ les 2/3 de la photo. Zoom ×2, voiture entière, hauteur des phares."},
   {code:'ext_optique_av', pos:'ext', z:2, label:'Optique avant', cat:'detail', req:true, guide:{t:'int'},
-   hint:"Phare allumé, en gros plan, bien net. Zoom ×2 à ×3."},
-  {code:'ext_optique_ar', pos:'ext', z:2, label:'Optique arrière', cat:'detail', req:true, guide:{t:'int'},
-   hint:"Feu arrière allumé, en gros plan. Zoom ×2 à ×3."},
-  {code:'det_avant', pos:'ext', z:2, label:'Détail avant : phare et jante', cat:'detail', req:true, guide:{t:'int'},
-   hint:"Accroupi à l'angle avant gauche : phare et roue avant dans le cadre."},
-  {code:'det_jante_avg', pos:'ext', z:2, label:'Jante avant gauche', cat:'detail', req:false, guide:{t:'jante'},
+   hint:"Phare gauche allumé, en gros plan, bien net. Zoom ×2 à ×3."},
+  {code:'det_jante_avg', pos:'ext', z:2, label:'Jante avant gauche', opt:'si pas rayée', cat:'detail', req:false, guide:{t:'jante'},
    hint:"Seulement si la jante (ou l'enjoliveur) n'est pas rayée, sinon Passer. Pneu entier dans le cercle, logo à l'horizontale."},
-  {code:'det_jante_avd', pos:'ext', z:2, label:'Jante avant droite', cat:'detail', req:false, guide:{t:'jante'},
-   hint:"Seulement si elle n'est pas rayée, sinon Passer. Logo à l'horizontale."},
-  {code:'det_jante_ard', pos:'ext', z:2, label:'Jante arrière droite', cat:'detail', req:false, guide:{t:'jante'},
-   hint:"Seulement si elle n'est pas rayée, sinon Passer. Logo à l'horizontale."},
-  {code:'det_jante_arg', pos:'ext', z:2, label:'Jante arrière gauche', cat:'detail', req:false, guide:{t:'jante'},
-   hint:"Seulement si elle n'est pas rayée, sinon Passer. Logo à l'horizontale."},
+  {code:'det_avant', pos:'ext', z:2, label:'Optique et jante avant', cat:'detail', req:true, guide:{t:'int'},
+   hint:"Accroupi à l'angle avant gauche : le phare et la jante avant gauche ensemble dans le cadre."},
+  {code:'ext_34ard', pos:'ext', z:2, label:'3/4 arrière droit, roues braquées', cat:'exterieur', req:true, plate:true, studio:true, angle:135, guide:{t:'34', corner:150, l:'ARRIÈRE', r:'CÔTÉ DROIT'},
+   hint:"Roues avant toujours braquées vers la droite : on voit la jante avant droite. Face à l'angle arrière droit, zoom ×2, la voiture touche les deux traits. Feux allumés."},
+  {code:'ext_34ard_face', pos:'ext', z:2, label:'3/4 arrière droit, plus de face', cat:'exterieur', req:true, plate:true, studio:true, angle:158, guide:{t:'34', corner:250, l:'ARRIÈRE', r:'CÔTÉ DROIT'},
+   hint:"Décale-toi vers l'arrière de la voiture : la face arrière prend environ les 2/3 de la photo. Zoom ×2, voiture entière, feux allumés."},
   // ---------- Depuis la porte avant droite ----------
   {code:'int_sieges_av', pos:'avd', z:1.1, label:'Sièges avant', cat:'interieur', req:true, guide:{t:'int'},
    hint:"Porte avant droite ouverte : les deux sièges avant, alignés, appuie-têtes en position basse."},
@@ -272,12 +258,12 @@ const SHOTS = [
   // ---------- Depuis la porte avant gauche ----------
   {code:'int_planche_cond', pos:'avg', z:1.1, label:'Tableau de bord côté conducteur', cat:'interieur', req:true, guide:{t:'int'},
    hint:"Porte avant gauche ouverte : tableau de bord vu du conducteur."},
+  {code:'int_volant_fenetre', pos:'avg', z:2, label:'Volant par la fenêtre', cat:'interieur', req:true, guide:{t:'int'},
+   hint:"Porte fermée, vitre mi-ouverte : le volant, zoom ×2 à ×3."},
   {code:'int_vitres', pos:'avg', z:2, label:'Boutons des vitres et rétroviseurs', cat:'interieur', req:true, guide:{t:'int'}, hint:"Contre-porte conducteur, zoom ×2."},
   {code:'int_visibilite', pos:'avg', z:2, label:'Pack visibilité', cat:'interieur', req:false, guide:{t:'int'},
    hint:"Commandes d'allumage automatique des feux, essuie-glaces automatiques…"},
   {code:'int_hayon_porte', pos:'avg', z:2, label:'Bouton du hayon (portière)', cat:'interieur', req:false, guide:{t:'int'}, hint:"En gros plan, zoom ×2."},
-  {code:'int_volant_fenetre', pos:'avg', z:2, label:'Volant par la fenêtre', cat:'interieur', req:true, guide:{t:'int'},
-   hint:"Porte fermée, vitre mi-ouverte : le volant, zoom ×2 à ×3."},
   {code:'int_reglage_cond', pos:'avg', z:2, label:'Réglage du siège conducteur', cat:'interieur', req:true, guide:{t:'int'}, hint:"Commandes du siège conducteur, zoom ×2 à ×3."},
   // ---------- Assis au poste de conduite ----------
   {code:'int_volant', pos:'cond', z:1.1, label:'Volant', cat:'interieur', req:true, guide:{t:'int'}, hint:"Siège reculé à fond, volant droit."},
@@ -301,8 +287,6 @@ const SHOTS = [
   {code:'int_levier', pos:'cond', z:1.1, label:'Levier de vitesses', cat:'interieur', req:true, guide:{t:'int'}, hint:"Levier et commandes autour."},
   {code:'int_frein', pos:'cond', z:1.1, label:'Frein de parking et accoudoir', cat:'interieur', req:true, guide:{t:'int'}, hint:"Frein de parking, accoudoir central."},
   // ---------- Pour finir ----------
-  {code:'det_moteur', pos:'fin', z:1.1, label:'Compartiment moteur', cat:'detail', req:false, guide:{t:'int'}, hint:"Capot ouvert, vue d'ensemble."},
-  {code:'det_cles', pos:'fin', z:1.1, label:'Clés et carnet', cat:'detail', req:false, guide:{t:'int'}, hint:"Clés et carnet d'entretien sur le siège conducteur."},
 ];
 SHOTS.forEach((s,i)=>{ s.ordre = i+1; s.plate = !!s.plate; s.studio = !!s.studio; });
 
@@ -312,7 +296,7 @@ const CHECKLIST = [
   'Garé devant le bardage, parallèle au mur, rien autour (cônes, autres voitures, poubelles)',
   'Rétroviseurs dépliés, vitres et toit fermés, essuie-glaces en place',
   'Feux allumés en plein phares (si feux à LED)',
-  'Roues avant droites, logos de jantes bien orientés si possible',
+  'Roues avant braquées (volant tourné vers la droite), logos de jantes bien orientés si possible',
 ];
 /* Check-list avant les photos intérieures (affichée au moment de passer à l'intérieur) */
 const CHECKLIST_INT = [
@@ -787,7 +771,7 @@ function renderRoadmap(){
       <li>Prends les photos <b>dans l'ordre ci-dessous</b> : c'est l'ordre de l'annonce. Tout ce qui est « si équipé » doit être pris s'il existe : aucune option ne doit passer à la trappe.</li></ul></div>
     ${groups.map(g => `<h2>${esc(POS[g.k])}</h2><div class="card" style="padding:4px 12px">
       ${g.k === 'avd' ? `<div style="padding:10px 4px;border-bottom:1px solid var(--line)"><b>Avant l'intérieur :</b><div class="small mut">${CHECKLIST_INT.map(esc).join(' · ')}</div></div>` : ''}
-      ${g.items.map(x => `<label class="chk"><input type="checkbox" data-road="${x.code}" ${road[x.code] ? 'checked' : ''}><span style="flex:1"><b>${esc(x.label)}</b>${x.req ? '' : ' <span class="badge">si équipé</span>'} <span class="badge info">${zoomTxt(x.z || 1.1)}</span><br><span class="small mut">${esc(x.hint || '')}</span></span></label>`).join('')}
+      ${g.items.map(x => `<label class="chk"><input type="checkbox" data-road="${x.code}" ${road[x.code] ? 'checked' : ''}><span style="flex:1"><b>${esc(x.label)}</b>${x.req ? '' : ` <span class="badge">${esc(x.opt || 'si équipé')}</span>`} <span class="badge info">${zoomTxt(x.z || 1.1)}</span><br><span class="small mut">${esc(x.hint || '')}</span></span></label>`).join('')}
       ${g.k === 'cond' ? `<div class="small mut" style="padding:10px 4px">+ tous les menus utiles de l'écran, toujours du même point de vue (coude sur l'accoudoir).</div>` : ''}</div>`).join('')}
     <div style="position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));margin-top:18px">
       <label class="btn big acc" style="cursor:pointer">📥 Importer les photos de la série<input type="file" id="impInput" accept="image/*" multiple hidden></label></div>
@@ -989,7 +973,7 @@ function updateShotUI(){
   const done = reqShots().filter(x => shotDone(x.code) || s.na[x.code]).length;
   const idx = SHOTS.findIndex(x => x.code === shot.code);
   $('#cProg').textContent = shot.cat === 'defaut' ? `Défaut n°${s.defauts.filter(d => d.cat !== 'equipement').length + 1}` : shot.cat === 'equipement' ? `Équipement n°${s.defauts.filter(d => d.cat === 'equipement').length + 1}` : `Photo ${idx + 1}/${SHOTS.length} · ${done}/${reqShots().length} obligatoires faites`;
-  $('#cLabel').textContent = shot.label + (shot.req === false && !isExtra(shot) ? ' (si équipé)' : '');
+  $('#cLabel').textContent = shot.label + (shot.req === false && !isExtra(shot) ? ` (${shot.opt || 'si équipé'})` : '');
   $('#cPos').textContent = shot.pos ? POS[shot.pos] : '';
   $('#cHint').textContent = shot.hint || '';
   $('#cMap').innerHTML = isExt(shot) ? miniMap(shot.angle) : '';
